@@ -126,6 +126,7 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="my_incidents.css">
     <link rel="stylesheet" href="incident_messaging.css">
+    <link rel="stylesheet" href="incident_details.css">
 
 </head>
 

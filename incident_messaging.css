@@ -1,10 +1,5 @@
 
-/* =========================================
-   INCIDENT MESSAGING SYSTEM
-   Barangay Chrysanthemum Portal
-   ========================================= */
-
-/* CHAT CONTAINER */
+/* Chat container */
 
 .chat-messages {
     display: flex;
@@ -21,7 +16,7 @@
     box-sizing: border-box;
 }
 
-/* CHAT BUBBLES */
+/* Chat messages */
 
 .chat-message {
     max-width: 78%;
@@ -39,12 +34,10 @@
 
 .chat-other {
     align-self: flex-start;
-    background: #ffffff;
+    background: white;
     border: 1px solid #e2e8f0;
     border-bottom-left-radius: 4px;
 }
-
-/* MESSAGE HEADER */
 
 .chat-message-header {
     display: flex;
@@ -64,8 +57,6 @@
     font-size: 12px;
 }
 
-/* MESSAGE TEXT */
-
 .chat-message-text {
     margin: 0;
     white-space: pre-wrap;
@@ -73,8 +64,6 @@
     font-size: 14px;
     color: #1f2937;
 }
-
-/* ATTACHED EVIDENCE */
 
 .chat-evidence-image {
     display: block;
@@ -85,7 +74,7 @@
     margin-top: 12px;
 }
 
-/* NEW MESSAGE NOTIFICATION */
+/* New message notification */
 
 .new-message-indicator {
     display: inline-block;
@@ -103,9 +92,7 @@
     display: none !important;
 }
 
-/* =========================================
-   RESIDENT MESSAGE FORM
-   ========================================= */
+/* Message form */
 
 .incident-comments .add-comment-section {
     margin-top: 24px;
@@ -126,8 +113,6 @@
     margin: 0 0 20px;
 }
 
-/* FORM LAYOUT */
-
 .incident-comments .comment-form {
     display: flex;
     flex-direction: column;
@@ -137,8 +122,6 @@
     max-width: 650px;
 }
 
-/* LABELS */
-
 .incident-comments .comment-form label {
     display: block;
     font-size: 14px;
@@ -147,22 +130,24 @@
     margin-top: 8px;
 }
 
-/* TEXTAREA */
-
-.incident-comments .comment-form textarea {
+.incident-comments .comment-form textarea,
+.incident-comments .comment-form input[type="file"] {
     display: block;
     width: 100%;
+    box-sizing: border-box;
+    border-radius: 10px;
+}
+
+.incident-comments .comment-form textarea {
     min-height: 130px;
     padding: 14px;
     border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    background: #ffffff;
+    background: white;
     color: #1f2937;
     font-family: inherit;
     font-size: 14px;
     line-height: 1.6;
     resize: vertical;
-    box-sizing: border-box;
 }
 
 .incident-comments .comment-form textarea:focus {
@@ -171,15 +156,9 @@
     box-shadow: 0 0 0 3px rgba(39, 53, 139, 0.12);
 }
 
-/* FILE UPLOAD */
-
 .incident-comments .comment-form input[type="file"] {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
     padding: 12px;
     border: 1px dashed #cbd5e1;
-    border-radius: 10px;
     background: #f8fafc;
     font-size: 13px;
     color: #334155;
@@ -196,8 +175,6 @@
     cursor: pointer;
 }
 
-/* HELPER TEXT */
-
 .incident-comments .comment-form small {
     display: block;
     color: #64748b;
@@ -205,7 +182,7 @@
     line-height: 1.5;
 }
 
-/* SEND MESSAGE BUTTON */
+/* Send button */
 
 .incident-comments .comment-form .submit-comment-btn {
     display: inline-flex;
@@ -215,7 +192,7 @@
     padding: 12px 24px;
     margin-top: 10px;
     background: #27358b;
-    color: #ffffff;
+    color: white;
     border: none;
     border-radius: 8px;
     font-family: inherit;
@@ -234,12 +211,9 @@
     outline-offset: 3px;
 }
 
-/* =========================================
-   MOBILE RESPONSIVENESS
-   ========================================= */
+/* Mobile layout */
 
 @media (max-width: 600px) {
-
     .chat-messages {
         height: 340px;
         padding: 12px;
@@ -270,5 +244,4 @@
         width: 100%;
         align-self: stretch;
     }
-
 }

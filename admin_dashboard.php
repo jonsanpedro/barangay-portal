@@ -149,13 +149,10 @@ $barangayLogo = "images/barangay_logo_updated.png";
     <title>Admin Dashboard | Barangay Chrysanthemum</title>
 
     <link rel="stylesheet" href="admin_dashboard.css">
-    <link rel="stylesheet" href="admin_sidebar.css">
+    
 
     <style>
 
-        /* ==========================================
-           DASHBOARD ORIGINAL FONT
-        ========================================== */
 
         .dashboard-home,
         .dashboard-home * {
@@ -643,16 +640,9 @@ $barangayLogo = "images/barangay_logo_updated.png";
 <div class="admin-layout">
 
     <!-- Shared Admin Sidebar -->
-    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
-    <div id="admin-sidebar-overlay"></div>
+<?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-    <main class="main-content dashboard-home">
-
-<div class="admin-topbar">
-    <span class="admin-topbar-title">
-        Admin Portal
-    </span>
-</div>
+<main class="main-content dashboard-home">
 
         <!-- DASHBOARD HEADER -->
         <header class="dashboard-header">

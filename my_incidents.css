@@ -1,7 +1,5 @@
 
-/* =========================================
-   MY INCIDENT REPORTS - MODERN UI
-========================================= */
+/* My Incident Reports */
 
 .my-incidents-page {
     margin: 0;
@@ -24,9 +22,7 @@
 /* Top navigation */
 
 
-/* =========================================
-   RESIDENT PORTAL TOP NAVIGATION
-========================================= */
+/* Resident Portal Top Navifation*/
 
 .incidents-topbar {
     display: flex;
@@ -36,10 +32,9 @@
     gap: 18px;
     margin-bottom: 24px;
     padding: 14px 22px;
-    background: #FFFFFF;
+    background: white;
     border: 1px solid #E6EAF2;
-    border-radius: 14px;
-    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.04);
+    border-radius: 10px;
 }
 
 .incidents-topbar-identity {
@@ -144,16 +139,10 @@
     justify-content: space-between;
     gap: 30px;
     padding: 42px 44px;
-    border-radius: 20px;
+    border-radius: 12px;
     overflow: hidden;
-    color: #FFFFFF;
-    background: linear-gradient(
-        135deg,
-        #34469A 0%,
-        #27358B 48%,
-        #1C286D 100%
-    );
-    box-shadow: 0 14px 32px rgba(39, 53, 139, 0.12);
+    color: white;
+    background: #27358B;
 }
 
 .incidents-hero-content {
@@ -216,9 +205,8 @@
     padding: 24px;
     border: 1px solid #E6EAF2;
     border-left: 4px solid #27358B;
-    border-radius: 15px;
-    background: #FFFFFF;
-    box-shadow: 0 6px 18px rgba(15,23,42,0.035);
+    border-radius: 8px;
+    background: white;
 }
 
 .summary-card-top {

@@ -27,7 +27,7 @@ body {
     color: var(--text-dark);
 }
 
-/* PAGE BACKGROUND */
+/* Page Background */
 
 .login-page {
     min-height: 100vh;
@@ -50,7 +50,7 @@ body {
         #FAFAF7;
 }
 
-/* MAIN LOGIN CARD */
+/* Main Login Card*/
 
 .login-card {
     width: 100%;
@@ -64,7 +64,7 @@ body {
     box-shadow: 0 20px 65px rgba(28, 40, 109, 0.14);
 }
 
-/* LEFT BRANDING PANEL */
+/* Left Branding Card */
 
 .branding-panel {
     position: relative;
@@ -125,7 +125,7 @@ body {
     margin: auto 0;
 }
 
-/* OFFICIAL BARANGAY LOGO */
+/* Barangay Logo */
 
 .brand-seal {
     width: 125px;
@@ -155,7 +155,7 @@ body {
     background: #FFFFFF;
 }
 
-/* BRANDING TEXT */
+/* Branding Text */
 
 .brand-eyebrow {
     color: var(--accent-yellow);
@@ -222,7 +222,7 @@ body {
     border-radius: 50%;
 }
 
-/* RIGHT LOGIN PANEL */
+/* Right Login Panel */
 
 .form-panel {
     display: flex;
@@ -238,7 +238,7 @@ body {
     min-width: 0;
 }
 
-/* LOGIN ICON */
+/* Login Icon */
 
 .login-icon {
     width: 65px;
@@ -255,7 +255,7 @@ body {
     display: block;
 }
 
-/* WELCOME TEXT */
+/* Welcome Text*/
 
 .welcome-title {
     font-size: 27px;
@@ -273,7 +273,7 @@ body {
     margin: 0 0 32px;
 }
 
-/* FORM FIELDS */
+/* Form Fields */
 
 .form-group {
     margin-bottom: 22px;
@@ -323,7 +323,7 @@ body {
     background: #FFFFFF;
 }
 
-/* INPUT ICONS */
+/* Input Icons */
 
 .input-icon {
     position: absolute;
@@ -341,7 +341,7 @@ body {
     display: block;
 }
 
-/* PASSWORD INPUT */
+/* Password Input */
 
 #admin-password {
     padding-right: 75px;
