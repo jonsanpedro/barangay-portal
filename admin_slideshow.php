@@ -1,11 +1,12 @@
-
 <?php
 
 require_once __DIR__ . "/config/auth.php";
 
 $admin = requireRole("admin");
 
-function slideEscape($value): string
+header("Cache-Control: no-store");
+
+function slideEscape(mixed $value): string
 {
     return htmlspecialchars(
         (string) ($value ?? ""),
@@ -14,6 +15,7 @@ function slideEscape($value): string
     );
 }
 
+// CSRF protection
 if (empty($_SESSION["slideshow_csrf_token"])) {
     $_SESSION["slideshow_csrf_token"] = bin2hex(random_bytes(32));
 }
@@ -26,7 +28,9 @@ $uploadWebPath = "uploads/slideshow/";
 $successMessage = "";
 $errorMessage = "";
 
+// Display feedback messages
 if (isset($_SESSION["slideshow_flash"])) {
+
     $flash = $_SESSION["slideshow_flash"];
 
     if (($flash["type"] ?? "") === "success") {
@@ -45,15 +49,17 @@ function slideRedirect(string $type, string $message): void
         "message" => $message
     ];
 
-    header("Location: admin_slideshow.php");
+    header("Location: admin_slideshow.php", true, 303);
     exit;
 }
 
+// Validate uploaded image
 function slideValidateUpload(array $file): array
 {
     if (
-        !isset($file["error"]) ||
-        is_array($file["error"])
+        !is_int($file["error"] ?? null) ||
+        !is_int($file["size"] ?? null) ||
+        !is_string($file["tmp_name"] ?? null)
     ) {
         throw new RuntimeException("Invalid upload request.");
     }
@@ -66,10 +72,7 @@ function slideValidateUpload(array $file): array
 
     $maxSize = 5 * 1024 * 1024;
 
-    if (
-        $file["size"] <= 0 ||
-        $file["size"] > $maxSize
-    ) {
+    if ($file["size"] <= 0 || $file["size"] > $maxSize) {
         throw new RuntimeException(
             "Image must be smaller than 5 MB."
         );
@@ -80,7 +83,6 @@ function slideValidateUpload(array $file): array
     }
 
     $finfo = new finfo(FILEINFO_MIME_TYPE);
-
     $mime = $finfo->file($file["tmp_name"]);
 
     $allowedTypes = [
@@ -97,7 +99,10 @@ function slideValidateUpload(array $file): array
 
     $imageInfo = @getimagesize($file["tmp_name"]);
 
-    if ($imageInfo === false) {
+    if (
+        $imageInfo === false ||
+        ($imageInfo["mime"] ?? "") !== $mime
+    ) {
         throw new RuntimeException("Invalid image content.");
     }
 
@@ -120,11 +125,13 @@ function slideValidateUpload(array $file): array
     ];
 }
 
+// Save uploaded image
 function slideStoreUpload(
     array $file,
     string $directory,
     string $webPath
 ): string {
+
     $validated = slideValidateUpload($file);
 
     if (!is_dir($directory)) {
@@ -152,13 +159,12 @@ function slideStoreUpload(
     return $webPath . $filename;
 }
 
+// Delete managed slideshow images only
 function slideDeleteManagedFile(string $path): void
 {
-    // Never delete the original barangay images.
-    // Only files inside our dedicated upload folder are removable.
-
+    // Preserve original barangay images.
     if (!preg_match(
-        '~^uploads/slideshow/[a-f0-9]{32}\.(jpg|png|webp)$~',
+        '~^uploads/slideshow/[a-f0-9]{32}\.(jpg|png|webp)$~D',
         $path
     )) {
         return;
@@ -166,11 +172,28 @@ function slideDeleteManagedFile(string $path): void
 
     $fullPath = __DIR__ . "/" . $path;
 
-    if (is_file($fullPath)) {
-        unlink($fullPath);
+    $directory = realpath(__DIR__ . "/uploads/slideshow");
+    $resolved = realpath($fullPath);
+
+    if ($resolved === false) {
+        return;
+    }
+
+    if (
+        $directory === false ||
+        is_link($fullPath) ||
+        dirname($resolved) !== $directory
+    ) {
+        error_log("Unsafe slideshow deletion path.");
+        return;
+    }
+
+    if (is_file($resolved) && !@unlink($resolved)) {
+        error_log("Unable to remove slideshow image.");
     }
 }
 
+// Handle form submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $postedToken = $_POST["csrf_token"] ?? "";
@@ -184,90 +207,170 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     $action = $_POST["action"] ?? "";
+
     $slideId = filter_var(
         $_POST["slide_id"] ?? null,
         FILTER_VALIDATE_INT,
         ["options" => ["min_range" => 1]]
     );
 
+    $title = "";
+    $newPath = null;
+    $oldPath = null;
+    $locked = false;
+
     try {
 
+        $allowedActions = [
+            "upload",
+            "replace",
+            "delete",
+            "toggle",
+            "move_up",
+            "move_down"
+        ];
+
+        if (!in_array($action, $allowedActions, true)) {
+            throw new InvalidArgumentException("Unknown action.");
+        }
+
+        if ($action !== "upload" && !$slideId) {
+            throw new InvalidArgumentException(
+                "Invalid slide selected."
+            );
+        }
+
+        // Validate image title
         if ($action === "upload") {
 
-            if (!isset($_FILES["slide_image"])) {
-                throw new RuntimeException(
+            $title = $_POST["image_title"] ?? "";
+
+            if (
+                !is_string($title) ||
+                !mb_check_encoding($title, "UTF-8") ||
+                mb_strlen(trim($title), "UTF-8") > 150
+            ) {
+                throw new InvalidArgumentException(
+                    "Invalid image title."
+                );
+            }
+
+            $title = trim($title);
+        }
+
+        // Upload or replace image
+        if ($action === "upload" || $action === "replace") {
+
+            if (!is_array($_FILES["slide_image"] ?? null)) {
+                throw new InvalidArgumentException(
                     "Please choose an image."
                 );
             }
 
-            $title = trim(
-                (string) ($_POST["image_title"] ?? "")
-            );
-
-            if (mb_strlen($title) > 150) {
-                throw new RuntimeException(
-                    "Image title is too long."
-                );
-            }
-
-            $path = slideStoreUpload(
+            $newPath = slideStoreUpload(
                 $_FILES["slide_image"],
                 $uploadDirectory,
                 $uploadWebPath
             );
+        }
 
-            try {
-                $stmt = $pdo->query(
-                    "SELECT COALESCE(MAX(display_order), 0) + 1
-                     FROM homepage_slides"
-                );
+        // Prevent simultaneous slideshow modifications
+        $stmt = $pdo->query(
+            "SELECT GET_LOCK(
+                CONCAT('slides:', MD5(DATABASE())),
+                10
+            )"
+        );
 
-                $nextOrder = (int) $stmt->fetchColumn();
+        $locked = (int) $stmt->fetchColumn() === 1;
 
-                $stmt = $pdo->prepare(
-                    "INSERT INTO homepage_slides
-                        (image_path, image_title, display_order, is_active)
-                     VALUES (?, ?, ?, 1)"
-                );
+        $stmt->closeCursor();
 
-                $stmt->execute([
-                    $path,
-                    $title !== "" ? $title : null,
-                    $nextOrder
-                ]);
-
-            } catch (Throwable $exception) {
-                slideDeleteManagedFile($path);
-                throw $exception;
-            }
-
-            slideRedirect(
-                "success",
-                "New slideshow image uploaded successfully."
+        if (!$locked) {
+            throw new RuntimeException(
+                "Slideshow is busy. Please try again."
             );
         }
 
-        if (!$slideId) {
-            throw new RuntimeException("Invalid slide selected.");
-        }
+        $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare(
+        $stmt = $pdo->query(
             "SELECT *
              FROM homepage_slides
-             WHERE slide_id = ?"
+             ORDER BY display_order, slide_id
+             FOR UPDATE"
         );
 
-        $stmt->execute([$slideId]);
+        $slides = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $slide = $stmt->fetch(PDO::FETCH_ASSOC);
+        $ids = array_map(
+            "intval",
+            array_column($slides, "slide_id")
+        );
 
-        if (!$slide) {
-            throw new RuntimeException("Slide not found.");
+        $index = array_search($slideId, $ids, true);
+
+        if ($action !== "upload" && $index === false) {
+            throw new InvalidArgumentException("Slide not found.");
         }
 
-        if ($action === "toggle") {
+        // Upload new slideshow image
+        if ($action === "upload") {
 
-            $newStatus = (int) $slide["is_active"] === 1
+            $nextOrder = $slides
+                ? max(array_column($slides, "display_order")) + 1
+                : 1;
+
+            $stmt = $pdo->prepare(
+                "INSERT INTO homepage_slides
+                    (image_path, image_title, display_order, is_active)
+                 VALUES (?, ?, ?, 1)"
+            );
+
+            $stmt->execute([
+                $newPath,
+                $title !== "" ? $title : null,
+                $nextOrder
+            ]);
+
+            $message = "New slideshow image uploaded successfully.";
+
+        // Replace existing image
+        } elseif ($action === "replace") {
+
+            $oldPath = $slides[$index]["image_path"];
+
+            $stmt = $pdo->prepare(
+                "UPDATE homepage_slides
+                 SET image_path = ?
+                 WHERE slide_id = ?"
+            );
+
+            $stmt->execute([
+                $newPath,
+                $slideId
+            ]);
+
+            $message = "Slideshow image replaced successfully.";
+
+        // Delete slideshow image
+        } elseif ($action === "delete") {
+
+            $oldPath = $slides[$index]["image_path"];
+
+            $stmt = $pdo->prepare(
+                "DELETE FROM homepage_slides
+                 WHERE slide_id = ?"
+            );
+
+            $stmt->execute([$slideId]);
+
+            $message = "Slide removed successfully.";
+
+        // Activate or deactivate image
+        } elseif ($action === "toggle") {
+
+            $status = (int) $slides[$index]["is_active"] === 1
                 ? 0
                 : 1;
 
@@ -277,178 +380,82 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                  WHERE slide_id = ?"
             );
 
-            $stmt->execute([$newStatus, $slideId]);
+            $stmt->execute([
+                $status,
+                $slideId
+            ]);
 
-            slideRedirect(
-                "success",
-                $newStatus
-                    ? "Slide activated successfully."
-                    : "Slide deactivated successfully."
+            $message = $status
+                ? "Slide activated successfully."
+                : "Slide deactivated successfully.";
+
+        // Change slideshow display order
+        } else {
+
+            $neighbor = $index + (
+                $action === "move_up" ? -1 : 1
             );
-        }
 
-        if ($action === "replace") {
+            if (isset($ids[$neighbor])) {
 
-            if (!isset($_FILES["slide_image"])) {
-                throw new RuntimeException(
-                    "Please choose a replacement image."
-                );
+                [$ids[$index], $ids[$neighbor]] = [
+                    $ids[$neighbor],
+                    $ids[$index]
+                ];
             }
-
-            $newPath = slideStoreUpload(
-                $_FILES["slide_image"],
-                $uploadDirectory,
-                $uploadWebPath
-            );
-
-            try {
-                $stmt = $pdo->prepare(
-                    "UPDATE homepage_slides
-                     SET image_path = ?
-                     WHERE slide_id = ?"
-                );
-
-                $stmt->execute([$newPath, $slideId]);
-
-            } catch (Throwable $exception) {
-                slideDeleteManagedFile($newPath);
-                throw $exception;
-            }
-
-            slideDeleteManagedFile($slide["image_path"]);
-
-            slideRedirect(
-                "success",
-                "Slideshow image replaced successfully."
-            );
-        }
-
-        if ($action === "delete") {
 
             $stmt = $pdo->prepare(
-                "DELETE FROM homepage_slides
+                "UPDATE homepage_slides
+                 SET display_order = ?
                  WHERE slide_id = ?"
             );
 
-            $stmt->execute([$slideId]);
-
-            slideDeleteManagedFile($slide["image_path"]);
-
-            slideRedirect(
-                "success",
-                "Slide removed successfully."
-            );
-        }
-
-        if ($action === "move_up" || $action === "move_down") {
-
-            $operator = $action === "move_up" ? "<" : ">";
-            $direction = $action === "move_up" ? "DESC" : "ASC";
-
-            $pdo->beginTransaction();
-
-            try {
-
-                // Lock the selected slide before reordering.
-                $stmt = $pdo->prepare(
-                    "SELECT slide_id, display_order
-                     FROM homepage_slides
-                     WHERE slide_id = ?
-                     FOR UPDATE"
-                );
-
-                $stmt->execute([$slideId]);
-
-                $current = $stmt->fetch(PDO::FETCH_ASSOC);
-
-                if (!$current) {
-                    throw new RuntimeException("Slide not found.");
-                }
-
-                $stmt = $pdo->prepare(
-                    "SELECT slide_id, display_order
-                     FROM homepage_slides
-                     WHERE display_order $operator ?
-                        OR (
-                            display_order = ?
-                            AND slide_id $operator ?
-                        )
-                     ORDER BY display_order $direction,
-                              slide_id $direction
-                     LIMIT 1
-                     FOR UPDATE"
-                );
+            foreach ($ids as $position => $id) {
 
                 $stmt->execute([
-                    $current["display_order"],
-                    $current["display_order"],
-                    $slideId
+                    $position + 1,
+                    $id
                 ]);
-
-                $neighbor = $stmt->fetch(PDO::FETCH_ASSOC);
-
-                if ($neighbor) {
-
-                    $stmt = $pdo->prepare(
-                        "UPDATE homepage_slides
-                         SET display_order = ?
-                         WHERE slide_id = ?"
-                    );
-
-                    $stmt->execute([
-                        $neighbor["display_order"],
-                        $slideId
-                    ]);
-
-                    $stmt->execute([
-                        $current["display_order"],
-                        $neighbor["slide_id"]
-                    ]);
-
-                    // Handle equal order values with normalization below.
-                }
-
-                // Normalize all positions to 1, 2, 3...
-                $stmt = $pdo->query(
-                    "SELECT slide_id
-                     FROM homepage_slides
-                     ORDER BY display_order ASC, slide_id ASC
-                     FOR UPDATE"
-                );
-
-                $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-                $update = $pdo->prepare(
-                    "UPDATE homepage_slides
-                     SET display_order = ?
-                     WHERE slide_id = ?"
-                );
-
-                foreach ($ids as $index => $id) {
-                    $update->execute([$index + 1, $id]);
-                }
-
-                $pdo->commit();
-
-            } catch (Throwable $exception) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                throw $exception;
             }
 
-            slideRedirect(
-                "success",
-                "Slideshow order updated."
-            );
+            $message = "Slideshow order updated.";
         }
 
-        throw new RuntimeException("Unknown action.");
+        $pdo->commit();
+
+        $newPath = null;
+
+        // Remove old image only when no slide uses it
+        if ($oldPath !== null) {
+
+            $stmt = $pdo->prepare(
+                "SELECT COUNT(*)
+                 FROM homepage_slides
+                 WHERE image_path = ?"
+            );
+
+            $stmt->execute([$oldPath]);
+
+            if ((int) $stmt->fetchColumn() === 0) {
+                slideDeleteManagedFile($oldPath);
+            }
+        }
+
+        $type = "success";
 
     } catch (Throwable $exception) {
 
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        if ($newPath !== null) {
+            slideDeleteManagedFile($newPath);
+        }
+
         error_log(
-            "Slideshow management: " . $exception->getMessage()
+            "Slideshow management: " .
+            $exception->getMessage()
         );
 
         $safeErrors = [
@@ -459,28 +466,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "Only JPG, PNG, and WebP images are allowed.",
             "Invalid image content.",
             "Image dimensions must be between 400x250 and 6000x6000 pixels.",
-            "Unable to create image upload directory.",
-            "Unable to save uploaded image.",
-            "Please choose an image.",
-            "Image title is too long.",
-            "Invalid slide selected.",
-            "Slide not found.",
-            "Please choose a replacement image.",
-            "Unknown action."
+            "Slideshow is busy. Please try again."
         ];
 
-        $publicMessage = in_array(
-            $exception->getMessage(),
-            $safeErrors,
-            true
+        $message = (
+            $exception instanceof InvalidArgumentException ||
+            in_array($exception->getMessage(), $safeErrors, true)
         )
             ? $exception->getMessage()
             : "Unable to complete the action. Please try again.";
 
-        slideRedirect("error", $publicMessage);
+        $type = "error";
+
+    } finally {
+
+        if ($locked) {
+
+            try {
+
+                $pdo->query(
+                    "SELECT RELEASE_LOCK(
+                        CONCAT('slides:', MD5(DATABASE()))
+                    )"
+                )->closeCursor();
+
+            } catch (Throwable $exception) {
+
+                error_log("Slideshow lock release failed.");
+            }
+        }
     }
+
+    slideRedirect($type, $message);
 }
 
+// Load slideshow images
 try {
 
     $stmt = $pdo->query(
@@ -500,6 +520,7 @@ try {
 }
 
 $totalSlides = count($slides);
+
 $activeSlides = count(
     array_filter(
         $slides,
@@ -513,6 +534,7 @@ $activeSlides = count(
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
@@ -522,6 +544,7 @@ $activeSlides = count(
     <link rel="stylesheet" href="admin_dashboard.css">
 
     <style>
+
         .slideshow-page,
         .slideshow-page * {
             box-sizing: border-box;
@@ -599,13 +622,10 @@ $activeSlides = count(
             height: 125px;
             object-fit: contain;
             flex-shrink: 0;
-
             background: #FFFFFF;
             padding: 8px;
-
             border: 3px solid #F4B83F;
             border-radius: 50%;
-
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
         }
 
@@ -896,6 +916,7 @@ $activeSlides = count(
         }
 
         @media (max-width: 900px) {
+
             .slides-grid,
             .upload-grid {
                 grid-template-columns: 1fr;
@@ -903,6 +924,7 @@ $activeSlides = count(
         }
 
         @media (max-width: 600px) {
+
             .slideshow-banner {
                 padding: 24px;
             }
@@ -927,7 +949,9 @@ $activeSlides = count(
                 gap: 7px;
             }
         }
+
     </style>
+
 </head>
 
 <body>
@@ -939,8 +963,10 @@ $activeSlides = count(
     <main class="main-content slideshow-page">
 
         <header class="slideshow-heading">
+
             <div>
                 <h1>Homepage Slideshow</h1>
+
                 <p>
                     Manage the photos displayed on the
                     Barangay Chrysanthemum homepage.
@@ -950,6 +976,7 @@ $activeSlides = count(
             <div class="admin-profile">
                 Barangay Administrator
             </div>
+
         </header>
 
         <section class="slideshow-banner">
@@ -973,15 +1000,19 @@ $activeSlides = count(
         </section>
 
         <?php if ($successMessage !== ""): ?>
+
             <div class="slide-alert success" role="status">
                 <?= slideEscape($successMessage) ?>
             </div>
+
         <?php endif; ?>
 
         <?php if ($errorMessage !== ""): ?>
+
             <div class="slide-alert error" role="alert">
                 <?= slideEscape($errorMessage) ?>
             </div>
+
         <?php endif; ?>
 
         <section class="slideshow-stats">
@@ -1008,10 +1039,7 @@ $activeSlides = count(
                 Maximum file size: 5 MB.
             </p>
 
-            <form
-                method="POST"
-                enctype="multipart/form-data"
-            >
+            <form method="POST" enctype="multipart/form-data">
 
                 <input
                     type="hidden"
@@ -1028,6 +1056,7 @@ $activeSlides = count(
                 <div class="upload-grid">
 
                     <div class="slide-field">
+
                         <label for="image_title">
                             Image Title (Optional)
                         </label>
@@ -1039,9 +1068,11 @@ $activeSlides = count(
                             maxlength="150"
                             placeholder="e.g., Barangay Community Event"
                         >
+
                     </div>
 
                     <div class="slide-field">
+
                         <label for="slide_image">
                             Choose Image
                         </label>
@@ -1053,17 +1084,20 @@ $activeSlides = count(
                             accept="image/jpeg,image/png,image/webp"
                             required
                         >
+
                     </div>
 
                 </div>
 
                 <div class="upload-actions">
+
                     <button
                         type="submit"
                         class="slide-btn btn-primary"
                     >
                         + Upload Image
                     </button>
+
                 </div>
 
             </form>
@@ -1082,8 +1116,11 @@ $activeSlides = count(
             <?php if (empty($slides)): ?>
 
                 <div class="empty-slides">
+
                     <strong>No slideshow images yet</strong>
+
                     Upload your first image to get started.
+
                 </div>
 
             <?php else: ?>
@@ -1104,7 +1141,8 @@ $activeSlides = count(
                                 <img
                                     src="<?= slideEscape($slide["image_path"]) ?>"
                                     alt="<?= slideEscape(
-                                        $slide["image_title"] ?: "Barangay slideshow image"
+                                        $slide["image_title"]
+                                        ?: "Barangay slideshow image"
                                     ) ?>"
                                     loading="lazy"
                                 >
@@ -1134,18 +1172,26 @@ $activeSlides = count(
 
                                 <div class="slide-actions">
 
+                                    <!-- Move Up -->
                                     <form method="POST">
-                                        <input type="hidden"
-                                               name="csrf_token"
-                                               value="<?= slideEscape($csrfToken) ?>">
 
-                                        <input type="hidden"
-                                               name="slide_id"
-                                               value="<?= $slideId ?>">
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= slideEscape($csrfToken) ?>"
+                                        >
 
-                                        <input type="hidden"
-                                               name="action"
-                                               value="move_up">
+                                        <input
+                                            type="hidden"
+                                            name="slide_id"
+                                            value="<?= $slideId ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="move_up"
+                                        >
 
                                         <button
                                             type="submit"
@@ -1154,20 +1200,29 @@ $activeSlides = count(
                                         >
                                             ↑ Up
                                         </button>
+
                                     </form>
 
+                                    <!-- Move Down -->
                                     <form method="POST">
-                                        <input type="hidden"
-                                               name="csrf_token"
-                                               value="<?= slideEscape($csrfToken) ?>">
 
-                                        <input type="hidden"
-                                               name="slide_id"
-                                               value="<?= $slideId ?>">
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= slideEscape($csrfToken) ?>"
+                                        >
 
-                                        <input type="hidden"
-                                               name="action"
-                                               value="move_down">
+                                        <input
+                                            type="hidden"
+                                            name="slide_id"
+                                            value="<?= $slideId ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="move_down"
+                                        >
 
                                         <button
                                             type="submit"
@@ -1176,20 +1231,29 @@ $activeSlides = count(
                                         >
                                             ↓ Down
                                         </button>
+
                                     </form>
 
+                                    <!-- Activate or Deactivate -->
                                     <form method="POST">
-                                        <input type="hidden"
-                                               name="csrf_token"
-                                               value="<?= slideEscape($csrfToken) ?>">
 
-                                        <input type="hidden"
-                                               name="slide_id"
-                                               value="<?= $slideId ?>">
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= slideEscape($csrfToken) ?>"
+                                        >
 
-                                        <input type="hidden"
-                                               name="action"
-                                               value="toggle">
+                                        <input
+                                            type="hidden"
+                                            name="slide_id"
+                                            value="<?= $slideId ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="toggle"
+                                        >
 
                                         <button
                                             type="submit"
@@ -1197,23 +1261,32 @@ $activeSlides = count(
                                         >
                                             <?= $isActive ? "Deactivate" : "Activate" ?>
                                         </button>
+
                                     </form>
 
+                                    <!-- Delete Image -->
                                     <form
                                         method="POST"
                                         onsubmit="return confirm('Remove this slide from the slideshow?');"
                                     >
-                                        <input type="hidden"
-                                               name="csrf_token"
-                                               value="<?= slideEscape($csrfToken) ?>">
 
-                                        <input type="hidden"
-                                               name="slide_id"
-                                               value="<?= $slideId ?>">
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= slideEscape($csrfToken) ?>"
+                                        >
 
-                                        <input type="hidden"
-                                               name="action"
-                                               value="delete">
+                                        <input
+                                            type="hidden"
+                                            name="slide_id"
+                                            value="<?= $slideId ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="delete"
+                                        >
 
                                         <button
                                             type="submit"
@@ -1221,10 +1294,12 @@ $activeSlides = count(
                                         >
                                             Delete
                                         </button>
+
                                     </form>
 
                                 </div>
 
+                                <!-- Replace Image -->
                                 <form
                                     method="POST"
                                     enctype="multipart/form-data"
@@ -1280,12 +1355,16 @@ $activeSlides = count(
             <?php endif; ?>
 
             <div class="slideshow-help">
+
                 <strong>Important:</strong>
+
                 Only active images will be included in the
                 database-powered homepage slideshow once the
                 homepage integration is completed.
+
                 Existing original barangay photos are preserved
                 when removed or replaced.
+
             </div>
 
         </section>
@@ -1295,6 +1374,7 @@ $activeSlides = count(
 </div>
 
 <script>
+
 "use strict";
 
 const logoutForm = document.getElementById(
@@ -1302,12 +1382,15 @@ const logoutForm = document.getElementById(
 );
 
 if (logoutForm) {
+
     logoutForm.addEventListener(
         "submit",
         async function(event) {
+
             event.preventDefault();
 
             try {
+
                 const response = await fetch(
                     "api/logout.php",
                     {
@@ -1323,13 +1406,18 @@ if (logoutForm) {
                 window.location.href = "index.html";
 
             } catch (error) {
+
                 alert(
                     "Unable to log out. Please try again."
                 );
+
             }
+
         }
     );
+
 }
+
 </script>
 
 </body>

@@ -6,7 +6,7 @@ header("Cache-Control: no-store");
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/session.php";
 
-function respond($status, $message)
+function respond(int $status, string $message): void
 {
     http_response_code($status);
 

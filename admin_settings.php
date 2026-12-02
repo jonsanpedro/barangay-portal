@@ -1,11 +1,10 @@
-
 <?php
 
 require_once __DIR__ . "/config/auth.php";
 
 $admin = requireRole("admin");
 
-function e($value): string {
+function e(mixed $value): string {
     return htmlspecialchars(
         (string) ($value ?? ""),
         ENT_QUOTES,
@@ -13,248 +12,278 @@ function e($value): string {
     );
 }
 
-// ==================================
-// CSRF PROTECTION
-// ==================================
+header("Cache-Control: no-store");
+
+// CSRF protection
 if (empty($_SESSION["settings_csrf"])) {
     $_SESSION["settings_csrf"] = bin2hex(random_bytes(32));
 }
 
-$message = "";
-$messageType = "";
+$message = $_SESSION["settings_flash"]["message"] ?? "";
+$messageType = $_SESSION["settings_flash"]["type"] ?? "";
 
-// Flash message after successful update.
-if (isset($_SESSION["settings_flash"])) {
+unset($_SESSION["settings_flash"]);
 
-    $message = $_SESSION["settings_flash"]["message"];
-    $messageType = $_SESSION["settings_flash"]["type"];
+// Validate form input types
+function settingsInput(string $name): string {
+    $value = $_POST[$name] ?? "";
 
-    unset($_SESSION["settings_flash"]);
+    if (!is_string($value)) {
+        throw new InvalidArgumentException("Invalid form data.");
+    }
+
+    return $value;
 }
 
-// ==================================
-// HANDLE FORM SUBMISSIONS
-// ==================================
+// Handle form submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $token = (string) ($_POST["csrf_token"] ?? "");
-    $action = (string) ($_POST["action"] ?? "");
+    try {
 
-    if (!hash_equals($_SESSION["settings_csrf"], $token)) {
+        $token = settingsInput("csrf_token");
 
-        $message = "Invalid security token. Please refresh the page.";
+        if (!hash_equals($_SESSION["settings_csrf"], $token)) {
+            http_response_code(403);
+
+            throw new InvalidArgumentException(
+                "Invalid security token. Please refresh the page."
+            );
+        }
+
+        $action = settingsInput("action");
+        $currentPassword = settingsInput("current_password");
+
+        $firstName = "";
+        $lastName = "";
+        $newPassword = "";
+
+        if (
+            $currentPassword === "" ||
+            strlen($currentPassword) > 1024 ||
+            strpos($currentPassword, "\0") !== false
+        ) {
+            throw new InvalidArgumentException(
+                "Please enter a valid current password."
+            );
+        }
+
+        // Validate profile information
+        if ($action === "update_profile") {
+
+            $firstName = trim(settingsInput("first_name"));
+            $lastName = trim(settingsInput("last_name"));
+
+            if (
+                $firstName === "" ||
+                $lastName === "" ||
+                !mb_check_encoding($firstName, "UTF-8") ||
+                !mb_check_encoding($lastName, "UTF-8") ||
+                mb_strlen($firstName, "UTF-8") > 100 ||
+                mb_strlen($lastName, "UTF-8") > 100
+            ) {
+                throw new InvalidArgumentException(
+                    "Please enter valid names of up to 100 characters."
+                );
+            }
+
+        // Validate new password
+        } elseif ($action === "change_password") {
+
+            $newPassword = settingsInput("new_password");
+            $confirmPassword = settingsInput("confirm_password");
+
+            if (
+                !mb_check_encoding($newPassword, "UTF-8") ||
+                strpos($newPassword, "\0") !== false ||
+                mb_strlen($newPassword, "UTF-8") < 12 ||
+                strlen($newPassword) > 72
+            ) {
+                throw new InvalidArgumentException(
+                    "New password must contain at least 12 characters and not exceed 72 bytes."
+                );
+            }
+
+            if ($newPassword !== $confirmPassword) {
+                throw new InvalidArgumentException(
+                    "New passwords do not match."
+                );
+            }
+
+        } else {
+
+            throw new InvalidArgumentException(
+                "Invalid settings action."
+            );
+        }
+
+        $adminId = $admin["user_id"];
+
+        $pdo->beginTransaction();
+
+        // Lock the account during password verification
+        $stmt = $pdo->prepare(
+            "SELECT password_hash
+             FROM users
+             WHERE user_id = ?
+               AND role = 'admin'
+               AND account_status = 'active'
+             FOR UPDATE"
+        );
+
+        $stmt->execute([$adminId]);
+
+        $account = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$account) {
+            http_response_code(403);
+
+            throw new InvalidArgumentException(
+                "Administrator account is unavailable."
+            );
+        }
+
+        // Check failed password attempts
+        $stmt = $pdo->prepare(
+            "SELECT COUNT(*)
+             FROM admin_settings_attempts
+             WHERE admin_id = ?
+               AND attempted_at >= NOW() - INTERVAL 15 MINUTE"
+        );
+
+        $stmt->execute([$adminId]);
+
+        $failedAttempts = (int) $stmt->fetchColumn();
+
+        if ($failedAttempts >= 5) {
+            http_response_code(429);
+
+            throw new InvalidArgumentException(
+                "Too many failed attempts. Please try again later."
+            );
+        }
+
+        // Verify current password
+        if (!password_verify(
+            $currentPassword,
+            $account["password_hash"]
+        )) {
+
+            $stmt = $pdo->prepare(
+                "INSERT INTO admin_settings_attempts
+                 (admin_id, ip_address)
+                 VALUES (?, ?)"
+            );
+
+            $stmt->execute([
+                $adminId,
+                $_SERVER["REMOTE_ADDR"] ?? "unknown"
+            ]);
+
+            $pdo->commit();
+
+            throw new InvalidArgumentException(
+                "Current password is incorrect."
+            );
+        }
+
+        // Update administrator profile
+        if ($action === "update_profile") {
+
+            $stmt = $pdo->prepare(
+                "UPDATE users
+                 SET first_name = ?,
+                     last_name = ?
+                 WHERE user_id = ?"
+            );
+
+            $stmt->execute([
+                $firstName,
+                $lastName,
+                $adminId
+            ]);
+
+            $success = "Admin profile updated successfully.";
+
+        // Change administrator password
+        } else {
+
+            if (password_verify(
+                $newPassword,
+                $account["password_hash"]
+            )) {
+                throw new InvalidArgumentException(
+                    "New password must be different from your current password."
+                );
+            }
+
+            $newHash = password_hash(
+                $newPassword,
+                PASSWORD_DEFAULT
+            );
+
+            // Check session regeneration
+            if (
+                $newHash === false ||
+                !session_regenerate_id(true)
+            ) {
+                throw new RuntimeException(
+                    "Password security operation failed."
+                );
+            }
+
+            $stmt = $pdo->prepare(
+                "UPDATE users
+                 SET password_hash = ?
+                 WHERE user_id = ?"
+            );
+
+            $stmt->execute([
+                $newHash,
+                $adminId
+            ]);
+
+            $success = "Password changed successfully.";
+        }
+
+        $pdo->commit();
+
+        $_SESSION["settings_flash"] = [
+            "message" => $success,
+            "type" => "success"
+        ];
+
+        // Prevent duplicate form submissions
+        header("Location: admin_settings.php", true, 303);
+        exit;
+
+    } catch (InvalidArgumentException $exception) {
+
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        $message = $exception->getMessage();
         $messageType = "error";
 
-    } else {
+    } catch (Throwable $exception) {
 
-        try {
-
-            // Get latest administrator account.
-            $stmt = $pdo->prepare(
-                "SELECT user_id, password_hash
-                 FROM users
-                 WHERE user_id = ?
-                   AND role = 'admin'
-                   AND account_status = 'active'
-                 LIMIT 1"
-            );
-
-            $stmt->execute([$admin["user_id"]]);
-            $account = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$account) {
-                http_response_code(403);
-                exit("Administrator account is unavailable.");
-            }
-
-            // ==================================
-            // UPDATE ADMIN PROFILE
-            // ==================================
-            if ($action === "update_profile") {
-
-                $firstName = trim(
-                    (string) ($_POST["first_name"] ?? "")
-                );
-
-                $lastName = trim(
-                    (string) ($_POST["last_name"] ?? "")
-                );
-
-                $currentPassword = (string) (
-                    $_POST["current_password"] ?? ""
-                );
-
-                if (
-                    $firstName === "" ||
-                    $lastName === "" ||
-                    $currentPassword === ""
-                ) {
-                    throw new RuntimeException(
-                        "Please complete all required fields."
-                    );
-                }
-
-                if (
-                    mb_strlen($firstName) > 100 ||
-                    mb_strlen($lastName) > 100
-                ) {
-                    throw new RuntimeException(
-                        "First name and last name must not exceed 100 characters."
-                    );
-                }
-
-                if (!password_verify(
-                    $currentPassword,
-                    $account["password_hash"]
-                )) {
-                    throw new RuntimeException(
-                        "Current password is incorrect."
-                    );
-                }
-
-                // Update names only.
-                // Administrator email remains unchanged.
-                $update = $pdo->prepare(
-                    "UPDATE users
-                     SET first_name = ?,
-                         last_name = ?
-                     WHERE user_id = ?
-                       AND role = 'admin'
-                       AND account_status = 'active'"
-                );
-
-                $update->execute([
-                    $firstName,
-                    $lastName,
-                    $admin["user_id"]
-                ]);
-
-                $_SESSION["settings_flash"] = [
-                    "message" => "Admin profile updated successfully.",
-                    "type" => "success"
-                ];
-
-            // ==================================
-            // CHANGE ADMIN PASSWORD
-            // ==================================
-            } elseif ($action === "change_password") {
-
-                $currentPassword = (string) (
-                    $_POST["current_password"] ?? ""
-                );
-
-                $newPassword = (string) (
-                    $_POST["new_password"] ?? ""
-                );
-
-                $confirmPassword = (string) (
-                    $_POST["confirm_password"] ?? ""
-                );
-
-                if (
-                    $currentPassword === "" ||
-                    $newPassword === "" ||
-                    $confirmPassword === ""
-                ) {
-                    throw new RuntimeException(
-                        "Please complete all password fields."
-                    );
-                }
-
-                if (!password_verify(
-                    $currentPassword,
-                    $account["password_hash"]
-                )) {
-                    throw new RuntimeException(
-                        "Current password is incorrect."
-                    );
-                }
-
-                if (strlen($newPassword) < 12) {
-                    throw new RuntimeException(
-                        "New password must contain at least 12 characters."
-                    );
-                }
-
-                if (strlen($newPassword) > 72) {
-                    throw new RuntimeException(
-                        "New password must not exceed 72 bytes."
-                    );
-                }
-
-                if ($newPassword !== $confirmPassword) {
-                    throw new RuntimeException(
-                        "New passwords do not match."
-                    );
-                }
-
-                if (password_verify(
-                    $newPassword,
-                    $account["password_hash"]
-                )) {
-                    throw new RuntimeException(
-                        "New password must be different from your current password."
-                    );
-                }
-
-                $newHash = password_hash(
-                    $newPassword,
-                    PASSWORD_DEFAULT
-                );
-
-                $update = $pdo->prepare(
-                    "UPDATE users
-                     SET password_hash = ?
-                     WHERE user_id = ?
-                       AND role = 'admin'
-                       AND account_status = 'active'"
-                );
-
-                $update->execute([
-                    $newHash,
-                    $admin["user_id"]
-                ]);
-
-                // Regenerate session after password change.
-                session_regenerate_id(true);
-
-                $_SESSION["settings_flash"] = [
-                    "message" => "Password changed successfully.",
-                    "type" => "success"
-                ];
-
-            } else {
-
-                throw new RuntimeException(
-                    "Invalid settings action."
-                );
-            }
-
-            // Prevent duplicate form submissions.
-            header("Location: admin_settings.php");
-            exit;
-
-        } catch (RuntimeException $exception) {
-
-            $message = $exception->getMessage();
-            $messageType = "error";
-
-        } catch (PDOException $exception) {
-
-            error_log(
-                "Admin settings error: " .
-                $exception->getMessage()
-            );
-
-            $message = "Unable to save settings. Please try again.";
-            $messageType = "error";
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
         }
+
+        error_log(
+            "Admin settings error: " .
+            $exception->getMessage()
+        );
+
+        http_response_code(500);
+
+        $message = "Unable to save settings. Please try again.";
+        $messageType = "error";
     }
 }
 
-// ==================================
-// LOAD ADMIN PROFILE
-// ==================================
+// Load administrator profile
 try {
 
     $stmt = $pdo->prepare(
@@ -300,6 +329,7 @@ try {
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
 
     <meta
@@ -314,6 +344,7 @@ try {
     <link rel="stylesheet" href="admin_dashboard.css">
 
     <style>
+
         .settings-header {
             display: flex;
             align-items: center;
@@ -474,12 +505,15 @@ try {
         }
 
         @media (max-width: 1000px) {
+
             .settings-grid {
                 grid-template-columns: 1fr;
             }
+
         }
 
         @media (max-width: 600px) {
+
             .settings-card {
                 padding: 18px;
             }
@@ -491,29 +525,33 @@ try {
             .security-row {
                 flex-wrap: wrap;
             }
+
         }
+
     </style>
+
 </head>
 
 <body>
 
 <div class="admin-layout">
 
-    <!-- SHARED ADMIN SIDEBAR -->
+    <!-- Shared admin sidebar -->
     <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-    <!-- MAIN CONTENT -->
     <main class="main-content">
 
         <header class="settings-header">
 
             <div>
+
                 <h1>Admin Settings</h1>
 
                 <p>
                     Manage your administrator profile
                     and account security.
                 </p>
+
             </div>
 
             <div class="admin-profile">
@@ -522,7 +560,7 @@ try {
 
         </header>
 
-        <!-- FEEDBACK MESSAGE -->
+        <!-- Feedback message -->
         <?php if ($message !== ""): ?>
 
             <div
@@ -536,7 +574,7 @@ try {
 
         <div class="settings-grid">
 
-            <!-- ADMIN PROFILE -->
+            <!-- Admin profile -->
             <section class="settings-card">
 
                 <h2>Admin Profile</h2>
@@ -666,7 +704,7 @@ try {
 
             </section>
 
-            <!-- CHANGE PASSWORD -->
+            <!-- Change password -->
             <section class="settings-card">
 
                 <h2>Change Password</h2>
@@ -762,7 +800,7 @@ try {
 
         </div>
 
-        <!-- ACCOUNT INFORMATION -->
+        <!-- Account information -->
         <section class="settings-card settings-security">
 
             <h2>Account Information</h2>
@@ -772,8 +810,11 @@ try {
             </p>
 
             <div class="security-row">
+
                 <span>Account Role</span>
+
                 <strong>Administrator</strong>
+
             </div>
 
             <div class="security-row">
@@ -797,8 +838,11 @@ try {
             </div>
 
             <div class="security-row">
+
                 <span>Account Access</span>
+
                 <strong>Admin Only</strong>
+
             </div>
 
         </section>
@@ -807,8 +851,9 @@ try {
 
 </div>
 
-<!-- ADMIN LOGOUT -->
+<!-- Admin logout -->
 <script>
+
 "use strict";
 
 const logoutForm = document.getElementById(
@@ -846,9 +891,12 @@ if (logoutForm) {
                 );
 
             }
+
         }
     );
+
 }
+
 </script>
 
 </body>

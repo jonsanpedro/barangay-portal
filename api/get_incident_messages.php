@@ -12,7 +12,6 @@ function respond(int $status, array $data): void
     exit;
 }
 
-// Accept GET requests only
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     header("Allow: GET");
 
@@ -22,19 +21,34 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     ]);
 }
 
-// Check logged-in user
-$userId = (int) ($_SESSION["user_id"] ?? 0);
+$userId = $_SESSION["user_id"] ?? null;
 
-if ($userId <= 0) {
+if (!is_int($userId) || $userId <= 0) {
     respond(401, [
         "success" => false,
         "message" => "Authentication required."
     ]);
 }
 
-try {
+$currentTime = time();
+$lastActivity = $_SESSION["last_activity"] ?? null;
+$inactivityLimit = 30 * 60;
 
-    // Check active user account
+if (
+    !is_int($lastActivity) ||
+    $lastActivity <= 0 ||
+    $lastActivity > $currentTime ||
+    ($currentTime - $lastActivity) >= $inactivityLimit
+) {
+    clearAuthSession();
+
+    respond(401, [
+        "success" => false,
+        "message" => "Session expired. Please log in again."
+    ]);
+}
+
+try {
     $userStmt = $pdo->prepare(
         "SELECT role
          FROM users
@@ -47,15 +61,14 @@ try {
     $role = $userStmt->fetchColumn();
 
     if (!in_array($role, ["resident", "admin"], true)) {
+        clearAuthSession();
+
         respond(403, [
             "success" => false,
             "message" => "Access denied."
         ]);
     }
 
-    $user = requireRole($role);
-
-    // Validate incident ID
     $incidentId = filter_input(
         INPUT_GET,
         "incident_id",
@@ -70,9 +83,7 @@ try {
         ]);
     }
 
-    // Check incident access
     if ($role === "resident") {
-
         $incidentStmt = $pdo->prepare(
             "SELECT incident_id
              FROM incidents
@@ -84,7 +95,6 @@ try {
         $incidentStmt->execute([$incidentId, $userId]);
 
     } else {
-
         $incidentStmt = $pdo->prepare(
             "SELECT incident_id
              FROM incidents
@@ -102,7 +112,6 @@ try {
         ]);
     }
 
-    // Get incident messages
     $stmt = $pdo->prepare(
         "SELECT
             c.comment_id,
@@ -115,7 +124,7 @@ try {
             u.role
          FROM incident_comments c
          INNER JOIN users u
-         ON c.user_id = u.user_id
+             ON c.user_id = u.user_id
          WHERE c.incident_id = ?
          ORDER BY c.created_at ASC, c.comment_id ASC"
     );
@@ -126,8 +135,6 @@ try {
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     foreach ($rows as $row) {
-
-        // Validate evidence path
         $path = $row["evidence_path"];
         $safePath = null;
 
@@ -141,7 +148,6 @@ try {
             $safePath = $path;
         }
 
-        // Identify message author
         $isAdmin = $row["role"] === "admin";
 
         $author = $isAdmin
@@ -165,7 +171,6 @@ try {
     ]);
 
 } catch (Throwable $e) {
-
     error_log("Incident messaging error: " . $e->getMessage());
 
     respond(500, [

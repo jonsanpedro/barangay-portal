@@ -1,13 +1,10 @@
-
 <?php
 
 require_once __DIR__ . "/config/auth.php";
 
-// Only authenticated residents can access this page.
 $resident = requireRole("resident");
 
-// Escape dynamic HTML output.
-function e($value): string
+function e(mixed $value): string
 {
     return htmlspecialchars(
         (string) ($value ?? ""),
@@ -16,8 +13,7 @@ function e($value): string
     );
 }
 
-// Validate uploaded incident photo paths.
-function validIncidentPhoto($path): ?string
+function validIncidentPhoto(mixed $path): ?string
 {
     if (!is_string($path) || $path === "") {
         return null;
@@ -27,7 +23,7 @@ function validIncidentPhoto($path): ?string
 
     if (
         preg_match(
-            '~^uploads/incidents/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$~i',
+            '~^uploads/incidents/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$~iD',
             $path
         )
     ) {
@@ -37,7 +33,6 @@ function validIncidentPhoto($path): ?string
     return null;
 }
 
-// Validate incident ID from URL.
 $incidentId = filter_input(
     INPUT_GET,
     "id",
@@ -51,8 +46,6 @@ if (!$incidentId) {
 }
 
 try {
-
-    // Retrieve only the logged-in resident's incident.
     $stmt = $pdo->prepare(
         "SELECT
             incident_id,
@@ -86,14 +79,12 @@ try {
         exit("Incident report not found.");
     }
 
-    // Generate CSRF token for message submission.
     if (empty($_SESSION["incident_comment_csrf_token"])) {
         $_SESSION["incident_comment_csrf_token"] =
             bin2hex(random_bytes(32));
     }
 
 } catch (PDOException $exception) {
-
     error_log(
         "Resident incident details error: " .
         $exception->getMessage()
@@ -119,9 +110,7 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>
-        Incident Details | Barangay Chrysanthemum
-    </title>
+    <title>Incident Details | Barangay Chrysanthemum</title>
 
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="my_incidents.css">
@@ -252,7 +241,7 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
 
     </section>
 
-    <!-- NEAR-REAL-TIME MESSAGING -->
+    <!-- INCIDENT MESSAGING -->
 
     <section
         id="comments"
@@ -267,8 +256,6 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
             Messages automatically update every 5 seconds.
         </p>
 
-        <!-- NEW MESSAGE NOTIFICATION -->
-
         <button
             type="button"
             id="new-message-indicator"
@@ -277,8 +264,6 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
         >
             New messages available
         </button>
-
-        <!-- LIVE MESSAGES CONTAINER -->
 
         <div
             id="live-messages"
@@ -292,7 +277,7 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
 
         </div>
 
-        <!-- MESSAGE SUBMISSION FORM -->
+        <!-- MESSAGE FORM -->
 
         <div class="add-comment-section">
 
@@ -365,8 +350,6 @@ $photoUrl = validIncidentPhoto($incident["photo_path"]);
         </div>
 
     </section>
-
-    <!-- BACK NAVIGATION -->
 
     <div class="incident-bottom-navigation">
 

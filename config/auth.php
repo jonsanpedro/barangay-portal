@@ -3,54 +3,58 @@
 require_once __DIR__ . "/session.php";
 require_once __DIR__ . "/database.php";
 
-function requireRole(string $requiredRole): array
+function clearAuthSession(): void
+{
+    $_SESSION = [];
+
+    if (ini_get("session.use_cookies")) {
+        $params = session_get_cookie_params();
+
+        setcookie(session_name(), "", [
+            "expires" => time() - 3600,
+            "path" => $params["path"],
+            "domain" => $params["domain"],
+            "secure" => $params["secure"],
+            "httponly" => $params["httponly"],
+            "samesite" => $params["samesite"] ?? "Lax"
+        ]);
+    }
+
+    session_destroy();
+}
+
+function requireRole(string $requiredRole, bool $updateActivity = true): array
 {
     global $pdo;
 
-    // Check logged-in user
-    $userId = (int) ($_SESSION["user_id"] ?? 0);
+    header("Cache-Control: no-store");
 
-    if ($userId <= 0) {
+    $userId = $_SESSION["user_id"] ?? null;
+
+    if (!is_int($userId) || $userId <= 0) {
+        clearAuthSession();
+
         http_response_code(401);
         exit("Unauthorized. Please log in.");
     }
 
-    // Check session inactivity
-    $inactivityLimit = 30 * 60;
     $currentTime = time();
     $lastActivity = $_SESSION["last_activity"] ?? null;
+    $inactivityLimit = 30 * 60;
 
     if (
         !is_int($lastActivity) ||
+        $lastActivity <= 0 ||
+        $lastActivity > $currentTime ||
         ($currentTime - $lastActivity) >= $inactivityLimit
     ) {
-
-        $_SESSION = [];
-
-        // Remove session cookie
-        if (ini_get("session.use_cookies")) {
-
-            $params = session_get_cookie_params();
-
-            setcookie(session_name(), "", [
-                "expires" => time() - 3600,
-                "path" => $params["path"],
-                "domain" => $params["domain"],
-                "secure" => $params["secure"],
-                "httponly" => $params["httponly"],
-                "samesite" => $params["samesite"] ?? "Lax"
-            ]);
-        }
-
-        session_destroy();
+        clearAuthSession();
 
         http_response_code(401);
-        exit("Session expired due to inactivity. Please log in again.");
+        exit("Session expired. Please log in again.");
     }
 
     try {
-
-        // Check active user account
         $stmt = $pdo->prepare(
             "SELECT user_id, first_name, last_name, email, role
              FROM users
@@ -62,19 +66,25 @@ function requireRole(string $requiredRole): array
         $stmt->execute([$userId]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // Check required role
-        if (!$user || $user["role"] !== $requiredRole) {
+        if (!$user) {
+            clearAuthSession();
+
+            http_response_code(403);
+            exit("Account is unavailable. Please log in again.");
+        }
+
+        if ($user["role"] !== $requiredRole) {
             http_response_code(403);
             exit("Access denied.");
         }
 
-        // Update last activity
-        $_SESSION["last_activity"] = $currentTime;
+        if ($updateActivity) {
+            $_SESSION["last_activity"] = $currentTime;
+        }
 
         return $user;
 
     } catch (PDOException $e) {
-
         error_log("Authentication error: " . $e->getMessage());
 
         http_response_code(500);

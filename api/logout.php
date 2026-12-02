@@ -3,19 +3,56 @@
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
-require_once __DIR__ . "/../config/session.php";
-
-// Accept POST requests only
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Allow: POST");
-    http_response_code(405);
+function respond(int $status, string $message): void
+{
+    http_response_code($status);
 
     echo json_encode([
-        "message" => "Method not allowed."
+        "message" => $message
     ]);
 
     exit;
 }
+
+// Accept POST requests only
+if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+
+    header("Allow: POST");
+
+    respond(405, "Method not allowed.");
+}
+
+// Check request origin
+$fetchSite = $_SERVER["HTTP_SEC_FETCH_SITE"] ?? "";
+
+if ($fetchSite !== "" && $fetchSite !== "same-origin") {
+
+    respond(403, "Unauthorized logout request.");
+}
+
+// Get current website origin
+$isHttps = !empty($_SERVER["HTTPS"]) &&
+           $_SERVER["HTTPS"] !== "off";
+
+$scheme = $isHttps ? "https" : "http";
+
+$host = $_SERVER["HTTP_HOST"] ?? "";
+
+$expectedOrigin = $scheme . "://" . $host;
+
+$requestOrigin = $_SERVER["HTTP_ORIGIN"] ?? "";
+
+// Reject requests from other websites
+if (
+    $host === "" ||
+    $requestOrigin === "" ||
+    $requestOrigin !== $expectedOrigin
+) {
+
+    respond(403, "Invalid request origin.");
+}
+
+require_once __DIR__ . "/../config/session.php";
 
 // Clear session data
 $_SESSION = [];
@@ -37,15 +74,8 @@ if (ini_get("session.use_cookies")) {
 
 // Destroy session
 if (!session_destroy()) {
-    http_response_code(500);
 
-    echo json_encode([
-        "message" => "Unable to log out properly."
-    ]);
-
-    exit;
+    respond(500, "Unable to log out properly.");
 }
 
-echo json_encode([
-    "message" => "Logged out successfully."
-]);
+respond(200, "Logged out successfully.");

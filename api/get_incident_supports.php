@@ -5,7 +5,6 @@ require_once __DIR__ . "/../config/auth.php";
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
-// Accept GET requests only
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     header("Allow: GET");
     http_response_code(405);
@@ -19,30 +18,45 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 }
 
 try {
-
     $residentId = 0;
-    $userId = (int) ($_SESSION["user_id"] ?? 0);
+    $userId = $_SESSION["user_id"] ?? null;
 
-    // Check active resident account
-    if ($userId > 0) {
+    if ($userId !== null) {
+        $currentTime = time();
+        $lastActivity = $_SESSION["last_activity"] ?? null;
+        $inactivityLimit = 30 * 60;
 
-        $checkUser = $pdo->prepare(
-            "SELECT user_id
-             FROM users
-             WHERE user_id = ?
-             AND role = 'resident'
-             AND account_status = 'active'
-             LIMIT 1"
-        );
+        if (
+            !is_int($userId) ||
+            $userId <= 0 ||
+            !is_int($lastActivity) ||
+            $lastActivity <= 0 ||
+            $lastActivity > $currentTime ||
+            ($currentTime - $lastActivity) >= $inactivityLimit
+        ) {
+            clearAuthSession();
 
-        $checkUser->execute([$userId]);
+        } else {
+            $checkUser = $pdo->prepare(
+                "SELECT role
+                 FROM users
+                 WHERE user_id = ?
+                 AND account_status = 'active'
+                 LIMIT 1"
+            );
 
-        if ($checkUser->fetchColumn()) {
-            $residentId = $userId;
+            $checkUser->execute([$userId]);
+            $role = $checkUser->fetchColumn();
+
+            if ($role === "resident") {
+                $residentId = $userId;
+
+            } elseif ($role !== "admin") {
+                clearAuthSession();
+            }
         }
     }
 
-    // Get support counts for approved incidents
     $stmt = $pdo->prepare(
         "SELECT
             i.incident_id,
@@ -53,7 +67,7 @@ try {
             END) AS supported
          FROM incidents i
          LEFT JOIN incident_supports s
-         ON s.incident_id = i.incident_id
+             ON s.incident_id = i.incident_id
          WHERE i.map_approval_status = 'Approved'
          GROUP BY i.incident_id"
     );
@@ -71,7 +85,6 @@ try {
     ]);
 
 } catch (PDOException $e) {
-
     error_log("Get incident supports error: " . $e->getMessage());
 
     http_response_code(500);

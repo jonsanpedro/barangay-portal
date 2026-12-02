@@ -55,7 +55,7 @@ foreach ($incidents as $incident) {
 }
 
 // Helper for safely displaying database values.
-function escapeIncidentValue($value): string {
+function escapeIncidentValue(mixed $value): string {
     return htmlspecialchars(
         (string) ($value ?? ""),
         ENT_QUOTES,

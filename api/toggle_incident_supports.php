@@ -12,7 +12,6 @@ function sendResponse(int $status, array $data): void
     exit;
 }
 
-// Accept POST requests only
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Allow: POST");
 
@@ -22,17 +21,33 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     ]);
 }
 
-// Check logged-in user
-$residentId = (int) ($_SESSION["user_id"] ?? 0);
+$residentId = $_SESSION["user_id"] ?? null;
 
-if ($residentId <= 0) {
+if (!is_int($residentId) || $residentId <= 0) {
     sendResponse(401, [
         "success" => false,
         "message" => "Please log in as a resident."
     ]);
 }
 
-// CSRF validation
+$currentTime = time();
+$lastActivity = $_SESSION["last_activity"] ?? null;
+$inactivityLimit = 30 * 60;
+
+if (
+    !is_int($lastActivity) ||
+    $lastActivity <= 0 ||
+    $lastActivity > $currentTime ||
+    ($currentTime - $lastActivity) >= $inactivityLimit
+) {
+    clearAuthSession();
+
+    sendResponse(401, [
+        "success" => false,
+        "message" => "Session expired. Please log in again."
+    ]);
+}
+
 $csrfToken = $_POST["csrf_token"] ?? "";
 $sessionToken = $_SESSION["support_csrf_token"] ?? "";
 
@@ -48,7 +63,6 @@ if (
     ]);
 }
 
-// Validate incident ID
 $incidentId = filter_input(
     INPUT_POST,
     "incident_id",
@@ -64,29 +78,39 @@ if (!$incidentId) {
 }
 
 try {
+    $pdo->beginTransaction();
 
-    // Check active resident account
     $userStmt = $pdo->prepare(
-        "SELECT user_id
+        "SELECT role
          FROM users
          WHERE user_id = ?
-         AND role = 'resident'
          AND account_status = 'active'
-         LIMIT 1"
+         LIMIT 1
+         FOR UPDATE"
     );
 
     $userStmt->execute([$residentId]);
+    $role = $userStmt->fetchColumn();
 
-    if (!$userStmt->fetchColumn()) {
+    if ($role === false) {
+        $pdo->rollBack();
+        clearAuthSession();
+
+        sendResponse(403, [
+            "success" => false,
+            "message" => "Account is unavailable. Please log in again."
+        ]);
+    }
+
+    if ($role !== "resident") {
+        $pdo->rollBack();
+
         sendResponse(403, [
             "success" => false,
             "message" => "Only active residents can support incidents."
         ]);
     }
 
-    $pdo->beginTransaction();
-
-    // Check approved incident
     $incidentStmt = $pdo->prepare(
         "SELECT incident_id, resident_id
          FROM incidents
@@ -107,7 +131,6 @@ try {
         ]);
     }
 
-    // Prevent residents from supporting their own reports
     if ((int) $incident["resident_id"] === $residentId) {
         $pdo->rollBack();
 
@@ -117,7 +140,6 @@ try {
         ]);
     }
 
-    // Check existing support
     $checkStmt = $pdo->prepare(
         "SELECT support_id
          FROM incident_supports
@@ -130,8 +152,6 @@ try {
     $existingSupport = $checkStmt->fetchColumn();
 
     if ($existingSupport !== false) {
-
-        // Remove support
         $deleteStmt = $pdo->prepare(
             "DELETE FROM incident_supports
              WHERE incident_id = ?
@@ -142,8 +162,6 @@ try {
         $supported = false;
 
     } else {
-
-        // Add support
         $insertStmt = $pdo->prepare(
             "INSERT INTO incident_supports
              (incident_id, resident_id)
@@ -154,7 +172,6 @@ try {
         $supported = true;
     }
 
-    // Count total supports
     $countStmt = $pdo->prepare(
         "SELECT COUNT(*)
          FROM incident_supports
@@ -166,6 +183,8 @@ try {
 
     $pdo->commit();
 
+    $_SESSION["last_activity"] = time();
+
     sendResponse(200, [
         "success" => true,
         "supported" => $supported,
@@ -176,7 +195,6 @@ try {
     ]);
 
 } catch (Throwable $e) {
-
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }

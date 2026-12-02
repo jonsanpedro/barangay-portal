@@ -3,29 +3,23 @@
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
-require_once __DIR__ . "/../config/session.php";
-require_once __DIR__ . "/../config/database.php";
+if ($_SERVER["REQUEST_METHOD"] !== "GET") {
+    header("Allow: GET");
+    http_response_code(405);
 
-// Clear invalid or expired session
-function clearSession()
+    echo json_encode([
+        "authenticated" => false,
+        "message" => "Method not allowed."
+    ]);
+
+    exit;
+}
+
+require_once __DIR__ . "/../config/auth.php";
+
+function clearSession(): void
 {
-    $_SESSION = [];
-
-    if (ini_get("session.use_cookies")) {
-
-        $params = session_get_cookie_params();
-
-        setcookie(session_name(), "", [
-            "expires" => time() - 3600,
-            "path" => $params["path"],
-            "domain" => $params["domain"],
-            "secure" => $params["secure"],
-            "httponly" => $params["httponly"],
-            "samesite" => $params["samesite"] ?? "Lax"
-        ]);
-    }
-
-    session_destroy();
+    clearAuthSession();
 
     echo json_encode([
         "authenticated" => false
@@ -34,10 +28,9 @@ function clearSession()
     exit;
 }
 
-// Check logged-in user
-$userId = (int) ($_SESSION["user_id"] ?? 0);
+$userId = $_SESSION["user_id"] ?? null;
 
-if ($userId <= 0) {
+if ($userId === null) {
     echo json_encode([
         "authenticated" => false
     ]);
@@ -45,21 +38,24 @@ if ($userId <= 0) {
     exit;
 }
 
-// Check session inactivity
-$inactivityLimit = 30 * 60;
+if (!is_int($userId) || $userId <= 0) {
+    clearSession();
+}
+
 $currentTime = time();
 $lastActivity = $_SESSION["last_activity"] ?? null;
+$inactivityLimit = 30 * 60;
 
 if (
     !is_int($lastActivity) ||
+    $lastActivity <= 0 ||
+    $lastActivity > $currentTime ||
     ($currentTime - $lastActivity) >= $inactivityLimit
 ) {
     clearSession();
 }
 
 try {
-
-    // Check active user account
     $stmt = $pdo->prepare(
         "SELECT user_id, first_name, role
          FROM users
@@ -71,11 +67,10 @@ try {
     $stmt->execute([$userId]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user) {
+    if (!$user || !in_array($user["role"], ["admin", "resident"], true)) {
         clearSession();
     }
 
-    // Return authenticated user
     echo json_encode([
         "authenticated" => true,
         "user" => [
@@ -85,7 +80,6 @@ try {
     ]);
 
 } catch (PDOException $e) {
-
     error_log("Session verification error: " . $e->getMessage());
 
     http_response_code(500);

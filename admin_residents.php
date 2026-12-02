@@ -1,26 +1,18 @@
-
 <?php
 
 require_once __DIR__ . "/config/auth.php";
 
 $admin = requireRole("admin");
 
-// =====================================
-// HTML ESCAPING
-// =====================================
-function e($value): string {
-    return htmlspecialchars(
-        (string) ($value ?? ""),
-        ENT_QUOTES,
-        "UTF-8"
-    );
+header("Cache-Control: no-store");
+
+function e(mixed $value): string
+{
+    return htmlspecialchars((string) ($value ?? ""), ENT_QUOTES, "UTF-8");
 }
 
-// =====================================
-// EMAIL MASKING
-// =====================================
-function maskEmail($email): string {
-
+function maskEmail(mixed $email): string
+{
     $email = trim((string) ($email ?? ""));
 
     if ($email === "") {
@@ -29,192 +21,176 @@ function maskEmail($email): string {
 
     $parts = explode("@", $email);
 
-    if (
-        count($parts) !== 2 ||
-        $parts[0] === "" ||
-        $parts[1] === ""
-    ) {
+    if (count($parts) !== 2 || $parts[0] === "" || $parts[1] === "") {
         return "********";
     }
 
-    $username = $parts[0];
-    $domain = $parts[1];
-
-    return substr($username, 0, 1)
-        . str_repeat(
-            "*",
-            max(0, strlen($username) - 1)
-        )
-        . "@"
-        . $domain;
+    return substr($parts[0], 0, 1)
+        . str_repeat("*", strlen($parts[0]) - 1)
+        . "@" . $parts[1];
 }
 
-// =====================================
-// GENERATE CSRF TOKEN
-// =====================================
-if (empty($_SESSION["residents_csrf"])) {
+if (empty($_SESSION["residents_csrf"]) || !is_string($_SESSION["residents_csrf"])) {
     $_SESSION["residents_csrf"] = bin2hex(random_bytes(32));
 }
 
+$csrfToken = $_SESSION["residents_csrf"];
 $message = "";
 $messageType = "";
 
-// =====================================
-// ACTIVATE / DISABLE RESIDENT
-// =====================================
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+if (!in_array($_SERVER["REQUEST_METHOD"], ["GET", "POST"], true)) {
+    header("Allow: GET, POST");
+    http_response_code(405);
+    exit("Method not allowed.");
+}
 
+if (isset($_SESSION["residents_flash"])) {
+    $message = $_SESSION["residents_flash"]["message"];
+    $messageType = $_SESSION["residents_flash"]["type"];
+
+    unset($_SESSION["residents_flash"]);
+}
+
+// Update resident account status
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $token = $_POST["csrf_token"] ?? "";
+    $residentInput = $_POST["resident_id"] ?? "";
+    $action = $_POST["action"] ?? "";
+
+    if (!is_string($token) || !hash_equals($csrfToken, $token)) {
+        http_response_code(403);
+        exit("Invalid security token. Please refresh.");
+    }
+
+    if (!is_string($residentInput) || !is_string($action)) {
+        http_response_code(400);
+        exit("Invalid request.");
+    }
 
     $residentId = filter_var(
-        $_POST["resident_id"] ?? null,
+        $residentInput,
         FILTER_VALIDATE_INT,
         ["options" => ["min_range" => 1]]
     );
 
-    $action = $_POST["action"] ?? "";
+    if (!$residentId || !in_array($action, ["activate", "disable"], true)) {
+        http_response_code(400);
+        exit("Invalid request.");
+    }
 
-    if (
-        !is_string($token) ||
-        !hash_equals($_SESSION["residents_csrf"], $token)
-    ) {
+    $newStatus = $action === "activate" ? "active" : "disabled";
 
-        $message = "Invalid security token. Please refresh.";
-        $messageType = "error";
+    try {
+        $stmt = $pdo->prepare(
+            "UPDATE users
+             SET account_status = ?
+             WHERE user_id = ? AND role = 'resident'"
+        );
 
-    } elseif (
-        !$residentId ||
-        !in_array($action, ["activate", "disable"], true)
-    ) {
+        $stmt->execute([$newStatus, $residentId]);
 
-        $message = "Invalid request.";
-        $messageType = "error";
-
-    } else {
-
-        $newStatus = $action === "activate"
-            ? "active"
-            : "disabled";
-
-        try {
-
+        if ($stmt->rowCount() > 0) {
+            $message = "Resident account updated successfully.";
+            $messageType = "success";
+        } else {
             $stmt = $pdo->prepare(
-                "UPDATE users
-                 SET account_status = ?
-                 WHERE user_id = ?
-                   AND role = 'resident'"
+                "SELECT account_status FROM users
+                 WHERE user_id = ? AND role = 'resident'"
             );
 
-            $stmt->execute([
-                $newStatus,
-                $residentId
-            ]);
+            $stmt->execute([$residentId]);
+            $currentStatus = $stmt->fetchColumn();
 
-            if ($stmt->rowCount() > 0) {
+            if ($currentStatus === false) {
+                http_response_code(404);
+                exit("Resident account not found.");
+            }
 
-                $message = "Resident account updated successfully.";
+            if ($currentStatus === $newStatus) {
+                $message = "Resident account already has the requested status.";
                 $messageType = "success";
-
             } else {
-
                 $message = "No resident account was updated.";
                 $messageType = "error";
             }
-
-        } catch (PDOException $exception) {
-
-            error_log(
-                "Resident update error: " .
-                $exception->getMessage()
-            );
-
-            $message = "Unable to update resident account.";
-            $messageType = "error";
         }
+
+        $_SESSION["residents_flash"] = [
+            "message" => $message,
+            "type" => $messageType
+        ];
+
+        header("Location: admin_residents.php", true, 303);
+        exit;
+
+    } catch (PDOException $e) {
+        error_log("Resident update error: " . $e->getMessage());
+
+        http_response_code(500);
+        exit("Unable to update resident account.");
     }
 }
 
-// =====================================
-// SEARCH RESIDENTS
-// =====================================
-$search = trim((string) ($_GET["search"] ?? ""));
-$search = substr($search, 0, 100);
+// Search residents
+$searchInput = $_GET["search"] ?? "";
+
+if (!is_string($searchInput) || !mb_check_encoding($searchInput, "UTF-8")) {
+    http_response_code(400);
+    exit("Invalid search input.");
+}
+
+$search = mb_substr(trim($searchInput), 0, 100, "UTF-8");
 
 try {
-
-    $sql = "
-        SELECT
-            user_id,
-            first_name,
-            last_name,
-            email,
-            username,
-            contact_number,
-            address,
-            account_status,
-            created_at
-        FROM users
-        WHERE role = 'resident'
-    ";
+    $sql = "SELECT user_id, first_name, last_name, email,
+                   username, contact_number, address,
+                   account_status, created_at
+            FROM users
+            WHERE role = 'resident'";
 
     $params = [];
 
     if ($search !== "") {
-
-        $sql .= "
-            AND (
-                first_name LIKE ?
-                OR last_name LIKE ?
-                OR CONCAT(first_name, ' ', last_name) LIKE ?
-                OR email LIKE ?
-                OR username LIKE ?
-                OR contact_number LIKE ?
-            )
-        ";
+        $sql .= " AND (
+                    first_name LIKE ?
+                    OR last_name LIKE ?
+                    OR CONCAT(first_name, ' ', last_name) LIKE ?
+                    OR email LIKE ?
+                    OR username LIKE ?
+                    OR contact_number LIKE ?
+                  )";
 
         $keyword = "%" . $search . "%";
         $params = array_fill(0, 6, $keyword);
     }
 
-    $sql .= "
-        ORDER BY
-            created_at DESC,
-            user_id DESC
-    ";
+    $sql .= " ORDER BY created_at DESC, user_id DESC";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
 
     $residents = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // =====================================
-    // RESIDENT STATISTICS
-    // =====================================
+    // Resident statistics
     $statsStmt = $pdo->query(
-        "SELECT
-            COUNT(*) AS total_residents,
-            COUNT(CASE
-                WHEN account_status = 'active'
-                THEN 1 END) AS active_residents,
-            COUNT(CASE
-                WHEN account_status = 'disabled'
-                THEN 1 END) AS disabled_residents
+        "SELECT COUNT(*) AS total_residents,
+                COUNT(CASE WHEN account_status = 'active'
+                      THEN 1 END) AS active_residents,
+                COUNT(CASE WHEN account_status = 'disabled'
+                      THEN 1 END) AS disabled_residents
          FROM users
          WHERE role = 'resident'"
     );
 
     $stats = $statsStmt->fetch(PDO::FETCH_ASSOC);
 
-} catch (PDOException $exception) {
-
-    error_log(
-        "Residents page error: " .
-        $exception->getMessage()
-    );
+} catch (PDOException $e) {
+    error_log("Residents page error: " . $e->getMessage());
 
     http_response_code(500);
     exit("Unable to load residents.");
 }
+
 ?>
 
 <!DOCTYPE html>
@@ -222,11 +198,7 @@ try {
 
 <head>
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Residents Management | BC Portal</title>
 
@@ -427,14 +399,11 @@ try {
 
 <div class="admin-layout">
 
-    <!-- SHARED ADMIN SIDEBAR -->
     <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-    <!-- MAIN CONTENT -->
     <main class="main-content">
 
         <header class="residents-header">
-
             <div>
                 <h1>Residents Management</h1>
                 <p>Manage registered resident accounts.</p>
@@ -443,85 +412,58 @@ try {
             <div class="admin-profile">
                 Barangay Administrator
             </div>
-
         </header>
 
         <?php if ($message !== ""): ?>
-
-            <div
-                class="alert alert-<?= e($messageType) ?>"
-                role="alert"
-            >
+            <div class="alert alert-<?= e($messageType) ?>" role="alert">
                 <?= e($message) ?>
             </div>
-
         <?php endif; ?>
 
-        <!-- STATISTICS -->
         <section class="residents-stats">
 
             <article class="residents-stat-card">
                 <p>Total Residents</p>
-
-                <h2>
-                    <?= (int) $stats["total_residents"] ?>
-                </h2>
+                <h2><?= (int) $stats["total_residents"] ?></h2>
             </article>
 
             <article class="residents-stat-card">
                 <p>Active Residents</p>
-
-                <h2>
-                    <?= (int) $stats["active_residents"] ?>
-                </h2>
+                <h2><?= (int) $stats["active_residents"] ?></h2>
             </article>
 
             <article class="residents-stat-card">
                 <p>Disabled Residents</p>
-
-                <h2>
-                    <?= (int) $stats["disabled_residents"] ?>
-                </h2>
+                <h2><?= (int) $stats["disabled_residents"] ?></h2>
             </article>
 
         </section>
 
-        <!-- RESIDENTS TABLE -->
         <section class="residents-panel">
 
             <div class="residents-toolbar">
-
                 <h2>Registered Residents</h2>
 
-                <form
-                    method="GET"
-                    action="admin_residents.php"
-                    class="search-form"
-                >
+                <form method="GET" action="admin_residents.php" class="search-form">
 
                     <input
                         type="search"
                         name="search"
                         placeholder="Search residents..."
+                        aria-label="Search residents"
+                        maxlength="100"
                         value="<?= e($search) ?>"
                     >
 
-                    <button
-                        type="submit"
-                        class="btn btn-primary"
-                    >
+                    <button type="submit" class="btn btn-primary">
                         Search
                     </button>
 
-                    <a
-                        href="admin_residents.php"
-                        class="btn btn-neutral"
-                    >
+                    <a href="admin_residents.php" class="btn btn-neutral">
                         Reset
                     </a>
 
                 </form>
-
             </div>
 
             <div class="residents-table-wrap">
@@ -556,67 +498,37 @@ try {
                         <?php foreach ($residents as $resident): ?>
 
                             <?php
-                            $isActive =
-                                $resident["account_status"] === "active";
+                            $isActive = $resident["account_status"] === "active";
+
+                            $fullName = $resident["first_name"] . " " . $resident["last_name"];
+
+                            $phone = (string) ($resident["contact_number"] ?? "");
+
+                            $maskedPhone = "—";
+
+                            if (strlen($phone) === 11) {
+                                $maskedPhone = substr($phone, 0, 4)
+                                    . "***"
+                                    . substr($phone, -4);
+                            }
                             ?>
 
                             <tr>
+                                <td><?= e($fullName) ?></td>
+
+                                <td><?= e($resident["username"] ?: "—") ?></td>
+
+                                <td><?= e(maskEmail($resident["email"])) ?></td>
+
+                                <td><?= e($maskedPhone) ?></td>
+
+                                <td><?= e($resident["address"] ?: "—") ?></td>
+
+                                <td><?= e($resident["created_at"]) ?></td>
 
                                 <td>
-                                    <?= e(
-                                        $resident["first_name"] . " " .
-                                        $resident["last_name"]
-                                    ) ?>
-                                </td>
-
-                                <td>
-                                    <?= e($resident["username"] ?: "—") ?>
-                                </td>
-
-                                <!-- MASKED EMAIL -->
-                                <td>
-                                    <?= e(maskEmail($resident["email"])) ?>
-                                </td>
-
-                                <!-- MASKED CONTACT NUMBER -->
-                                <td>
-                                    <?php
-                                    $phone = (string) (
-                                        $resident["contact_number"] ?? ""
-                                    );
-
-                                    if (
-                                        $phone !== "" &&
-                                        strlen($phone) === 11
-                                    ) {
-                                        echo e(
-                                            substr($phone, 0, 4) .
-                                            "***" .
-                                            substr($phone, -4)
-                                        );
-                                    } else {
-                                        echo "—";
-                                    }
-                                    ?>
-                                </td>
-
-                                <td>
-                                    <?= e($resident["address"] ?: "—") ?>
-                                </td>
-
-                                <td>
-                                    <?= e($resident["created_at"]) ?>
-                                </td>
-
-                                <td>
-                                    <span
-                                        class="status-badge <?= $isActive
-                                            ? "status-active"
-                                            : "status-disabled" ?>"
-                                    >
-                                        <?= $isActive
-                                            ? "Active"
-                                            : "Disabled" ?>
+                                    <span class="status-badge <?= $isActive ? "status-active" : "status-disabled" ?>">
+                                        <?= $isActive ? "Active" : "Disabled" ?>
                                     </span>
                                 </td>
 
@@ -631,7 +543,7 @@ try {
                                         <input
                                             type="hidden"
                                             name="csrf_token"
-                                            value="<?= e($_SESSION["residents_csrf"]) ?>"
+                                            value="<?= e($csrfToken) ?>"
                                         >
 
                                         <input
@@ -667,7 +579,6 @@ try {
                                     </form>
 
                                 </td>
-
                             </tr>
 
                         <?php endforeach; ?>
@@ -686,47 +597,31 @@ try {
 
 </div>
 
-<!-- ADMIN LOGOUT -->
 <script>
 "use strict";
 
-const logoutForm = document.getElementById(
-    "admin-logout-form"
-);
+const logoutForm = document.getElementById("admin-logout-form");
 
 if (logoutForm) {
+    logoutForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-    logoutForm.addEventListener(
-        "submit",
-        async function(event) {
+        try {
+            const response = await fetch("api/logout.php", {
+                method: "POST",
+                credentials: "same-origin"
+            });
 
-            event.preventDefault();
-
-            try {
-
-                const response = await fetch(
-                    "api/logout.php",
-                    {
-                        method: "POST",
-                        credentials: "same-origin"
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Logout failed.");
-                }
-
-                window.location.href = "index.html";
-
-            } catch (error) {
-
-                alert(
-                    "Unable to log out. Please try again."
-                );
-
+            if (!response.ok) {
+                throw new Error("Logout failed.");
             }
+
+            window.location.href = "index.html";
+
+        } catch (error) {
+            alert("Unable to log out. Please try again.");
         }
-    );
+    });
 }
 </script>
 

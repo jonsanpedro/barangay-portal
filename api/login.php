@@ -6,7 +6,7 @@ header("Cache-Control: no-store");
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/session.php";
 
-function respond($status, $data)
+function respond(int $status, array $data): void
 {
     http_response_code($status);
     echo json_encode($data);
@@ -15,6 +15,7 @@ function respond($status, $data)
 
 // Accept POST requests only
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+
     header("Allow: POST");
 
     respond(405, [
@@ -32,6 +33,7 @@ if (
     $sessionToken === "" ||
     !hash_equals($sessionToken, $submittedToken)
 ) {
+
     respond(403, [
         "message" => "Invalid login security token. Please refresh the page."
     ]);
@@ -42,6 +44,7 @@ $emailInput = $_POST["email"] ?? "";
 $password = $_POST["password"] ?? "";
 
 if (!is_string($emailInput) || !is_string($password)) {
+
     respond(422, [
         "message" => "Invalid login input."
     ]);
@@ -53,47 +56,62 @@ if (
     !filter_var($email, FILTER_VALIDATE_EMAIL) ||
     strlen($email) > 254 ||
     $password === "" ||
-    strlen($password) > 1024
+    strlen($password) > 1024 ||
+    strpos($password, "\0") !== false
 ) {
+
     respond(422, [
         "message" => "Please enter a valid email and password."
     ]);
 }
 
-// Login rate limit
-$maxAttempts = 5;
+// Login rate limits
+$maxEmailAttempts = 5;
+$maxIpAttempts = 20;
+
 $ipAddress = $_SERVER["REMOTE_ADDR"] ?? "unknown";
 
 try {
 
-    $rateLimitStmt = $pdo->prepare(
+    // Check failed attempts by email
+    $stmt = $pdo->prepare(
         "SELECT COUNT(*)
          FROM login_attempts
-         WHERE attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
-         AND email = ?"
+         WHERE email = ?
+         AND attempted_at > DATE_SUB(
+             NOW(), INTERVAL 15 MINUTE
+         )"
     );
 
-    $rateLimitStmt->execute([$email]);
-    $failedAttempts = (int) $rateLimitStmt->fetchColumn();
+    $stmt->execute([$email]);
 
-    if ($failedAttempts >= $maxAttempts) {
+    $emailAttempts = (int) $stmt->fetchColumn();
+
+    // Check failed attempts by IP address
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*)
+         FROM login_attempts
+         WHERE ip_address = ?
+         AND attempted_at > DATE_SUB(
+             NOW(), INTERVAL 15 MINUTE
+         )"
+    );
+
+    $stmt->execute([$ipAddress]);
+
+    $ipAttempts = (int) $stmt->fetchColumn();
+
+    if (
+        $emailAttempts >= $maxEmailAttempts ||
+        $ipAttempts >= $maxIpAttempts
+    ) {
+
         header("Retry-After: 900");
 
         respond(429, [
             "message" => "Too many failed login attempts. Please try again later."
         ]);
     }
-
-} catch (PDOException $e) {
-
-    error_log("Login rate limit error: " . $e->getMessage());
-
-    respond(500, [
-        "message" => "Unable to verify login availability."
-    ]);
-}
-
-try {
 
     // Find resident account
     $stmt = $pdo->prepare(
@@ -106,18 +124,25 @@ try {
     );
 
     $stmt->execute([$email]);
+
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     // Verify password
-    if (!$user || !password_verify($password, $user["password_hash"])) {
+    if (
+        !$user ||
+        !password_verify($password, $user["password_hash"])
+    ) {
 
-        $attemptStmt = $pdo->prepare(
+        $stmt = $pdo->prepare(
             "INSERT INTO login_attempts
              (email, ip_address)
              VALUES (?, ?)"
         );
 
-        $attemptStmt->execute([$email, $ipAddress]);
+        $stmt->execute([
+            $email,
+            $ipAddress
+        ]);
 
         respond(401, [
             "message" => "Invalid email or password."
@@ -126,36 +151,26 @@ try {
 
     // Check account status
     if ($user["account_status"] !== "active") {
+
         respond(403, [
             "message" => "This account is disabled."
         ]);
     }
 
-    // Clear failed login attempts
-    $clearAttemptsStmt = $pdo->prepare(
-        "DELETE FROM login_attempts
-         WHERE email = ?"
-    );
-
-    $clearAttemptsStmt->execute([$email]);
-
     // Regenerate session ID
     if (!session_regenerate_id(true)) {
 
-        error_log("Failed to regenerate session ID.");
+        error_log("Failed to regenerate resident session ID.");
 
         respond(500, [
             "message" => "Unable to establish a secure login session."
         ]);
     }
 
-    // Remove old security tokens
-    unset(
-        $_SESSION["incident_csrf_token"],
-        $_SESSION["login_csrf_token"]
-    );
+    // Remove previous session data
+    $_SESSION = [];
 
-    // Save user session
+    // Save resident session
     $_SESSION["user_id"] = (int) $user["user_id"];
     $_SESSION["role"] = $user["role"];
     $_SESSION["last_activity"] = time();
@@ -168,7 +183,7 @@ try {
         ]
     ]);
 
-} catch (PDOException $e) {
+} catch (Throwable $e) {
 
     error_log("Resident login error: " . $e->getMessage());
 

@@ -1,7 +1,5 @@
-
 <?php
-// Prevent unwanted output from corrupting image responses.
-// Save this file as UTF-8 without BOM.
+
 ob_start();
 
 require_once __DIR__ . "/config/auth.php";
@@ -10,16 +8,12 @@ $admin = requireRole("admin");
 
 header("Cache-Control: no-store");
 
-function e($value): string
+function e(mixed $value): string
 {
-    return htmlspecialchars(
-        (string) ($value ?? ""),
-        ENT_QUOTES,
-        "UTF-8"
-    );
+    return htmlspecialchars((string) ($value ?? ""), ENT_QUOTES, "UTF-8");
 }
 
-function validEvidencePath($path): ?string
+function validEvidencePath(mixed $path): ?string
 {
     if (!is_string($path)) {
         return null;
@@ -28,7 +22,7 @@ function validEvidencePath($path): ?string
     $path = str_replace("\\", "/", $path);
 
     if (!preg_match(
-        '~^uploads/public_contributions/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$~i',
+        '~^uploads/public_contributions/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$~iD',
         $path
     )) {
         return null;
@@ -37,17 +31,29 @@ function validEvidencePath($path): ?string
     return $path;
 }
 
-/*
-|--------------------------------------------------------------------------
-| ADMIN EVIDENCE PREVIEW
-|--------------------------------------------------------------------------
-| Images are served through PHP instead of direct upload URLs.
-| Only authenticated administrators can access this preview.
-*/
+if (!in_array($_SERVER["REQUEST_METHOD"], ["GET", "POST"], true)) {
+    header("Allow: GET, POST");
+    http_response_code(405);
+    exit("Method not allowed.");
+}
+
+// Evidence preview
 if (isset($_GET["evidence"])) {
+    if ($_SERVER["REQUEST_METHOD"] !== "GET") {
+        header("Allow: GET");
+        http_response_code(405);
+        exit("Method not allowed.");
+    }
+
+    $evidenceInput = $_GET["evidence"];
+
+    if (!is_string($evidenceInput)) {
+        http_response_code(400);
+        exit("Invalid evidence ID.");
+    }
 
     $evidenceId = filter_var(
-        $_GET["evidence"],
+        $evidenceInput,
         FILTER_VALIDATE_INT,
         ["options" => ["min_range" => 1]]
     );
@@ -58,7 +64,6 @@ if (isset($_GET["evidence"])) {
     }
 
     try {
-
         $photoStmt = $pdo->prepare(
             "SELECT evidence_path
              FROM incident_public_contributions
@@ -69,7 +74,6 @@ if (isset($_GET["evidence"])) {
         $photoStmt->execute([$evidenceId]);
 
         $storedPath = $photoStmt->fetchColumn();
-
         $relativePath = validEvidencePath($storedPath);
 
         if ($relativePath === null) {
@@ -81,13 +85,13 @@ if (isset($_GET["evidence"])) {
             __DIR__ . "/uploads/public_contributions"
         );
 
-        $absolutePath = realpath(
-            __DIR__ . "/" . $relativePath
-        );
+        $filePath = __DIR__ . "/" . $relativePath;
+        $absolutePath = realpath($filePath);
 
         if (
             $uploadDirectory === false ||
             $absolutePath === false ||
+            is_link($filePath) ||
             dirname($absolutePath) !== $uploadDirectory ||
             !is_file($absolutePath) ||
             !is_readable($absolutePath)
@@ -96,8 +100,7 @@ if (isset($_GET["evidence"])) {
             exit("Evidence file not found.");
         }
 
-        $mime = (new finfo(FILEINFO_MIME_TYPE))
-            ->file($absolutePath);
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($absolutePath);
 
         $allowedMimeTypes = [
             "image/jpeg",
@@ -110,7 +113,20 @@ if (isset($_GET["evidence"])) {
             exit("Invalid evidence image.");
         }
 
-        // Clear output buffers before sending image data.
+        $imageInfo = @getimagesize($absolutePath);
+
+        if ($imageInfo === false || ($imageInfo["mime"] ?? "") !== $mime) {
+            http_response_code(415);
+            exit("Invalid evidence image.");
+        }
+
+        $handle = fopen($absolutePath, "rb");
+
+        if ($handle === false) {
+            http_response_code(500);
+            exit("Unable to load evidence.");
+        }
+
         while (ob_get_level() > 0) {
             if (!@ob_end_clean()) {
                 break;
@@ -122,105 +138,92 @@ if (isset($_GET["evidence"])) {
         header("Content-Disposition: inline");
         header("Cache-Control: private, no-store, no-transform");
 
-        $handle = fopen($absolutePath, "rb");
-
-        if ($handle === false) {
-            http_response_code(500);
-            exit;
-        }
+        session_write_close();
 
         fpassthru($handle);
         fclose($handle);
         exit;
 
-    } catch (Throwable $exception) {
-
-        error_log(
-            "Admin evidence preview error: " .
-            $exception->getMessage()
-        );
+    } catch (Throwable $e) {
+        error_log("Admin evidence preview error: " . $e->getMessage());
 
         http_response_code(500);
         exit("Unable to load evidence.");
     }
 }
 
-/*
-|--------------------------------------------------------------------------
-| MODERATION CSRF TOKEN
-|--------------------------------------------------------------------------
-*/
-if (empty($_SESSION["public_moderation_csrf"])) {
-    $_SESSION["public_moderation_csrf"] =
-        bin2hex(random_bytes(32));
+if (
+    empty($_SESSION["public_moderation_csrf"]) ||
+    !is_string($_SESSION["public_moderation_csrf"])
+) {
+    $_SESSION["public_moderation_csrf"] = bin2hex(random_bytes(32));
 }
 
 $csrf = $_SESSION["public_moderation_csrf"];
 
-$statuses = [
-    "Pending",
-    "Approved",
-    "Rejected"
-];
+$statuses = ["Pending", "Approved", "Rejected"];
 
 $filter = $_GET["status"] ?? "Pending";
 
-if (
-    !is_string($filter) ||
-    !in_array($filter, $statuses, true)
-) {
+if (!is_string($filter) || !in_array($filter, $statuses, true)) {
     $filter = "Pending";
 }
 
 $message = "";
 $error = "";
 
-/*
-|--------------------------------------------------------------------------
-| APPROVE OR REJECT CONTRIBUTION
-|--------------------------------------------------------------------------
-*/
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+if (isset($_SESSION["moderation_message"])) {
+    $message = $_SESSION["moderation_message"];
+    unset($_SESSION["moderation_message"]);
+}
 
+// Approve or reject contribution
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $token = $_POST["csrf_token"] ?? "";
     $decision = $_POST["decision"] ?? "";
+    $contributionInput = $_POST["contribution_id"] ?? "";
+    $reasonInput = $_POST["rejection_reason"] ?? "";
+
+    if (!is_string($token) || !hash_equals($csrf, $token)) {
+        http_response_code(403);
+        exit("Invalid security token. Please refresh.");
+    }
+
+    if (
+        !is_string($decision) ||
+        !is_string($contributionInput) ||
+        !is_string($reasonInput)
+    ) {
+        http_response_code(400);
+        exit("Invalid moderation request.");
+    }
 
     $contributionId = filter_var(
-        $_POST["contribution_id"] ?? null,
+        $contributionInput,
         FILTER_VALIDATE_INT,
         ["options" => ["min_range" => 1]]
     );
 
-    $reason = trim(
-        (string) ($_POST["rejection_reason"] ?? "")
-    );
-
     if (
-        !is_string($token) ||
-        !hash_equals($csrf, $token)
-    ) {
-
-        $error = "Invalid security token.";
-
-    } elseif (
         !$contributionId ||
-        !in_array(
-            $decision,
-            ["Approved", "Rejected"],
-            true
-        )
+        !in_array($decision, ["Approved", "Rejected"], true)
     ) {
+        http_response_code(400);
+        exit("Invalid moderation request.");
+    }
 
-        $error = "Invalid moderation request.";
+    $reason = trim($reasonInput);
 
-    } elseif (mb_strlen($reason) > 500) {
+    if (!mb_check_encoding($reason, "UTF-8")) {
+        http_response_code(422);
+        $error = "Invalid rejection reason.";
 
+    } elseif (mb_strlen($reason, "UTF-8") > 500) {
+        http_response_code(422);
         $error = "Rejection reason is too long.";
 
     } else {
-
         try {
-
             $updateStmt = $pdo->prepare(
                 "UPDATE incident_public_contributions
                  SET moderation_status = ?,
@@ -248,10 +251,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
             if ($updateStmt->rowCount() === 1) {
+                $_SESSION["moderation_message"] =
+                    "Moderation decision saved successfully.";
 
                 header(
-                    "Location: admin_public_contributions.php"
-                    . "?status=Pending&result=updated",
+                    "Location: admin_public_contributions.php?status=Pending",
                     true,
                     303
                 );
@@ -259,33 +263,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 exit;
             }
 
-            $error =
-                "Contribution is no longer pending " .
-                "or its incident is not approved.";
+            http_response_code(409);
 
-        } catch (PDOException $exception) {
+            $error = "Contribution is no longer pending "
+                . "or its incident is not approved.";
 
-            error_log(
-                "Contribution moderation error: " .
-                $exception->getMessage()
-            );
+        } catch (PDOException $e) {
+            error_log("Contribution moderation error: " . $e->getMessage());
 
+            http_response_code(500);
             $error = "Unable to update contribution.";
         }
     }
 }
 
-if (($_GET["result"] ?? "") === "updated") {
-    $message = "Moderation decision saved successfully.";
-}
-
-/*
-|--------------------------------------------------------------------------
-| LOAD CONTRIBUTIONS
-|--------------------------------------------------------------------------
-*/
+// Load contributions
 try {
-
     $stmt = $pdo->prepare(
         "SELECT
             c.contribution_id,
@@ -308,47 +301,34 @@ try {
          INNER JOIN users u
              ON c.user_id = u.user_id
          WHERE c.moderation_status = ?
-         ORDER BY
-             c.created_at DESC,
-             c.contribution_id DESC
+         ORDER BY c.created_at DESC, c.contribution_id DESC
          LIMIT 100"
     );
 
     $stmt->execute([$filter]);
-
-    $contributions = $stmt->fetchAll(
-        PDO::FETCH_ASSOC
-    );
+    $contributions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $countStmt = $pdo->query(
-        "SELECT
-            moderation_status,
-            COUNT(*) AS total
+        "SELECT moderation_status, COUNT(*) AS total
          FROM incident_public_contributions
          GROUP BY moderation_status"
     );
 
     $counts = array_fill_keys($statuses, 0);
 
-    foreach (
-        $countStmt->fetchAll(PDO::FETCH_ASSOC) as $row
-    ) {
+    foreach ($countStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         if (isset($counts[$row["moderation_status"]])) {
-            $counts[$row["moderation_status"]] =
-                (int) $row["total"];
+            $counts[$row["moderation_status"]] = (int) $row["total"];
         }
     }
 
-} catch (PDOException $exception) {
-
-    error_log(
-        "Admin contributions error: " .
-        $exception->getMessage()
-    );
+} catch (PDOException $e) {
+    error_log("Admin contributions error: " . $e->getMessage());
 
     http_response_code(500);
     exit("Unable to load community contributions.");
 }
+
 ?>
 
 <!DOCTYPE html>
@@ -356,18 +336,11 @@ try {
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>
-        Community Contributions | BC Portal
-    </title>
+    <title>Community Contributions | BC Portal</title>
 
     <link rel="stylesheet" href="admin_dashboard.css">
-    
 
     <style>
         * {
@@ -512,7 +485,6 @@ try {
         }
 
         @media (max-width: 700px) {
-
             .moderation-card {
                 padding: 16px;
             }
@@ -532,27 +504,20 @@ try {
 
 <div class="admin-layout">
 
-    <!-- SHARED ADMIN SIDEBAR -->
-<?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
+    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
+    <main class="main-content">
 
-<!-- MAIN CONTENT -->
-<main class="main-content">
-
-
-<div class="moderation-wrap">
+        <div class="moderation-wrap">
 
             <header class="dashboard-header">
 
                 <div>
-
                     <h1>Community Contributions</h1>
-
                     <p>
                         Review public comments and supporting
                         evidence before publishing them.
                     </p>
-
                 </div>
 
                 <div class="admin-profile">
@@ -561,31 +526,17 @@ try {
 
             </header>
 
-            <!-- FEEDBACK MESSAGES -->
-
             <?php if ($message !== ""): ?>
-
-                <div
-                    class="notice notice-success"
-                    role="status"
-                >
+                <div class="notice notice-success" role="status">
                     <?= e($message) ?>
                 </div>
-
             <?php endif; ?>
 
             <?php if ($error !== ""): ?>
-
-                <div
-                    class="notice notice-error"
-                    role="alert"
-                >
+                <div class="notice notice-error" role="alert">
                     <?= e($error) ?>
                 </div>
-
             <?php endif; ?>
-
-            <!-- MODERATION TABS -->
 
             <div class="moderation-tabs">
 
@@ -593,9 +544,7 @@ try {
 
                     <a
                         href="?status=<?= urlencode($status) ?>"
-                        class="<?= $filter === $status
-                            ? 'selected'
-                            : '' ?>"
+                        class="<?= $filter === $status ? 'selected' : '' ?>"
                     >
                         <?= e($status) ?>
                         (<?= (int) $counts[$status] ?>)
@@ -605,26 +554,31 @@ try {
 
             </div>
 
-            <!-- EMPTY STATE -->
-
             <?php if (empty($contributions)): ?>
 
                 <div class="empty-state">
-                    No <?= e(strtolower($filter)) ?>
-                    contributions found.
+                    No <?= e(strtolower($filter)) ?> contributions found.
                 </div>
 
             <?php endif; ?>
 
-            <!-- CONTRIBUTION CARDS -->
-
             <?php foreach ($contributions as $item): ?>
+
+                <?php
+                $contributionId = (int) $item["contribution_id"];
+                $incidentId = (int) $item["incident_id"];
+
+                $fullName = $item["first_name"] . " " . $item["last_name"];
+
+                $photo = validEvidencePath($item["evidence_path"]);
+
+                $evidenceUrl = "admin_public_contributions.php?evidence="
+                    . $contributionId;
+                ?>
 
                 <article class="moderation-card">
 
-                    <h2>
-                        <?= e($item["incident_title"]) ?>
-                    </h2>
+                    <h2><?= e($item["incident_title"]) ?></h2>
 
                     <div class="meta">
 
@@ -635,10 +589,7 @@ try {
 
                         <div>
                             <strong>Submitted by:</strong>
-                            <?= e(
-                                $item["first_name"] . " " .
-                                $item["last_name"]
-                            ) ?>
+                            <?= e($fullName) ?>
                         </div>
 
                         <div>
@@ -658,30 +609,16 @@ try {
 
                     </div>
 
-                    <p class="comment-body"><?= e(
-                        $item["comment_text"]
-                    ) ?></p>
-
-                    <!-- PROTECTED EVIDENCE PREVIEW -->
-
-                    <?php
-                    $photo = validEvidencePath(
-                        $item["evidence_path"]
-                    );
-                    ?>
+                    <p class="comment-body"><?= e($item["comment_text"]) ?></p>
 
                     <?php if ($photo !== null): ?>
 
                         <div class="evidence-section">
 
-                            <p>
-                                <strong>
-                                    Supporting Evidence
-                                </strong>
-                            </p>
+                            <p><strong>Supporting Evidence</strong></p>
 
                             <img
-                                src="admin_public_contributions.php?evidence=<?= (int) $item["contribution_id"] ?>"
+                                src="<?= e($evidenceUrl) ?>"
                                 class="evidence-photo"
                                 alt="Submitted supporting evidence"
                                 loading="lazy"
@@ -689,7 +626,7 @@ try {
 
                             <a
                                 class="evidence-link"
-                                href="admin_public_contributions.php?evidence=<?= (int) $item["contribution_id"] ?>"
+                                href="<?= e($evidenceUrl) ?>"
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
@@ -701,24 +638,17 @@ try {
                     <?php endif; ?>
 
                     <p>
-                        <a
-                            href="admin_incident_details.php?id=<?= (int) $item["incident_id"] ?>"
-                        >
+                        <a href="admin_incident_details.php?id=<?= $incidentId ?>">
                             View Incident Details
                         </a>
                     </p>
-
-                    <!-- PENDING ACTIONS -->
 
                     <?php if (
                         $item["moderation_status"] === "Pending" &&
                         $item["map_approval_status"] === "Approved"
                     ): ?>
 
-                        <form
-                            method="POST"
-                            action="admin_public_contributions.php"
-                        >
+                        <form method="POST" action="admin_public_contributions.php">
 
                             <input
                                 type="hidden"
@@ -729,17 +659,15 @@ try {
                             <input
                                 type="hidden"
                                 name="contribution_id"
-                                value="<?= (int) $item["contribution_id"] ?>"
+                                value="<?= $contributionId ?>"
                             >
 
-                            <label
-                                for="reason-<?= (int) $item["contribution_id"] ?>"
-                            >
+                            <label for="reason-<?= $contributionId ?>">
                                 Rejection reason (optional)
                             </label>
 
                             <textarea
-                                id="reason-<?= (int) $item["contribution_id"] ?>"
+                                id="reason-<?= $contributionId ?>"
                                 name="rejection_reason"
                                 class="reason-input"
                                 maxlength="500"
@@ -771,30 +699,18 @@ try {
 
                         </form>
 
-                    <?php elseif (
-                        $item["moderation_status"] !== "Pending"
-                    ): ?>
+                    <?php elseif ($item["moderation_status"] !== "Pending"): ?>
 
                         <div class="meta">
 
                             <strong>Reviewed at:</strong>
+                            <?= e($item["reviewed_at"] ?: "N/A") ?>
 
-                            <?= e(
-                                $item["reviewed_at"] ?: "N/A"
-                            ) ?>
-
-                            <?php if (
-                                !empty($item["rejection_reason"])
-                            ): ?>
+                            <?php if (!empty($item["rejection_reason"])): ?>
 
                                 <p>
-                                    <strong>
-                                        Rejection reason:
-                                    </strong>
-
-                                    <?= e(
-                                        $item["rejection_reason"]
-                                    ) ?>
+                                    <strong>Rejection reason:</strong>
+                                    <?= e($item["rejection_reason"]) ?>
                                 </p>
 
                             <?php endif; ?>
@@ -820,47 +736,31 @@ try {
 
 </div>
 
-<!-- ADMIN LOGOUT -->
 <script>
 "use strict";
 
-const logoutForm = document.getElementById(
-    "admin-logout-form"
-);
+const logoutForm = document.getElementById("admin-logout-form");
 
 if (logoutForm) {
+    logoutForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-    logoutForm.addEventListener(
-        "submit",
-        async function(event) {
+        try {
+            const response = await fetch("api/logout.php", {
+                method: "POST",
+                credentials: "same-origin"
+            });
 
-            event.preventDefault();
-
-            try {
-
-                const response = await fetch(
-                    "api/logout.php",
-                    {
-                        method: "POST",
-                        credentials: "same-origin"
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Logout failed.");
-                }
-
-                window.location.href = "index.html";
-
-            } catch (error) {
-
-                alert(
-                    "Unable to log out. Please try again."
-                );
-
+            if (!response.ok) {
+                throw new Error("Logout failed.");
             }
+
+            window.location.href = "index.html";
+
+        } catch (error) {
+            alert("Unable to log out. Please try again.");
         }
-    );
+    });
 }
 </script>
 

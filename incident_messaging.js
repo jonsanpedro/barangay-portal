@@ -10,8 +10,26 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastMessageId = 0;
     let initialized = false;
     let loading = false;
+    let sessionEnded = false;
+    let pollingTimer = null;
 
-    // Create message
+    function stopMessaging(message) {
+        sessionEnded = true;
+
+        clearInterval(pollingTimer);
+
+        if (indicator) {
+            indicator.hidden = true;
+        }
+
+        const notice = document.createElement("p");
+
+        notice.textContent = message;
+        notice.setAttribute("role", "alert");
+
+        container.replaceChildren(notice);
+    }
+
     function createMessage(message) {
 
         const card = document.createElement("article");
@@ -36,7 +54,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         card.append(header, body);
 
-        // Display evidence photo
         if (message.evidence_path) {
 
             const img = document.createElement("img");
@@ -52,10 +69,9 @@ document.addEventListener("DOMContentLoaded", function () {
         return card;
     }
 
-    // Load messages from the database through the API
     async function loadMessages() {
 
-        if (loading || document.hidden) return;
+        if (loading || document.hidden || sessionEnded) return;
 
         loading = true;
 
@@ -70,6 +86,30 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             );
 
+            if (response.status === 401) {
+                stopMessaging(
+                    "Your session has expired or ended. Please log in again."
+                );
+
+                return;
+            }
+
+            if (response.status === 403) {
+                stopMessaging(
+                    "Access denied. Please log in again or contact the administrator."
+                );
+
+                return;
+            }
+
+            if (response.status === 404) {
+                stopMessaging(
+                    "This incident is no longer available."
+                );
+
+                return;
+            }
+
             if (!response.ok) {
                 throw new Error("Unable to retrieve messages.");
             }
@@ -81,6 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             const messages = data.messages;
+
             let latestId = 0;
             let newCount = 0;
 
@@ -101,7 +142,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
 
-            // Show new message notification
             if (newCount > 0 && indicator) {
                 indicator.hidden = false;
                 indicator.textContent = newCount + " new message(s)";
@@ -140,7 +180,6 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Hide notification when clicked
     if (indicator) {
 
         indicator.addEventListener("click", function () {
@@ -154,13 +193,13 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Load messages every 5 seconds
+    pollingTimer = setInterval(loadMessages, 5000);
+
     loadMessages();
-    setInterval(loadMessages, 5000);
 
     document.addEventListener("visibilitychange", function () {
 
-        if (!document.hidden) {
+        if (!document.hidden && !sessionEnded) {
             loadMessages();
         }
     });
