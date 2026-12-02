@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . "/config/auth.php";
 
@@ -31,6 +30,8 @@ if (empty($_SESSION["support_csrf_token"])) {
 
 <body>
 
+    <!-- Header -->
+
     <header class="map-header">
         <div class="map-header-inner">
 
@@ -58,6 +59,8 @@ if (empty($_SESSION["support_csrf_token"])) {
 
     <main class="map-container">
 
+        <!-- Hero section -->
+
         <section class="map-hero">
             <div class="map-hero-content">
 
@@ -81,6 +84,8 @@ if (empty($_SESSION["support_csrf_token"])) {
             </div>
         </section>
 
+        <!-- Community map -->
+
         <section class="map-content-card">
 
             <div class="map-section-header">
@@ -91,30 +96,37 @@ if (empty($_SESSION["support_csrf_token"])) {
 
                     <h2>Explore Reported Incidents</h2>
 
-                    <p>
+                    <p id="map-instructions">
                         Select a marker to view incident information,
                         processing status, and available actions.
                     </p>
                 </div>
 
                 <div class="map-live-indicator">
-                    <span class="live-dot"></span>
+                    <span class="live-dot" aria-hidden="true"></span>
                     Approved Reports
                 </div>
             </div>
 
-            <div class="map-summary">
-                <div class="summary-item">
-                    <span class="summary-icon">📍</span>
+            <!-- Map summary -->
 
-                    <div>
+            <div class="map-summary">
+
+                <div class="summary-item">
+                    <span class="summary-icon" aria-hidden="true">
+                        📍
+                    </span>
+
+                    <div role="status" aria-live="polite">
                         <strong id="total-incidents">—</strong>
                         <span>Mapped Incidents</span>
                     </div>
                 </div>
 
                 <div class="summary-item">
-                    <span class="summary-icon">🗺️</span>
+                    <span class="summary-icon" aria-hidden="true">
+                        🗺️
+                    </span>
 
                     <div>
                         <strong>Interactive Map</strong>
@@ -123,20 +135,30 @@ if (empty($_SESSION["support_csrf_token"])) {
                 </div>
 
                 <div class="summary-item">
-                    <span class="summary-icon">✓</span>
+                    <span class="summary-icon" aria-hidden="true">
+                        ✓
+                    </span>
 
                     <div>
                         <strong>Reviewed Reports</strong>
                         <span>Approved for public display</span>
                     </div>
                 </div>
+
             </div>
 
+            <!-- Leaflet map -->
+
             <div class="map-display">
-                <div id="community-map"
-                     aria-label="Interactive community incident map">
-                </div>
+                <div
+                    id="community-map"
+                    role="region"
+                    aria-label="Interactive community incident map"
+                    aria-describedby="map-instructions map-help-text"
+                ></div>
             </div>
+
+            <!-- Incident status legend -->
 
             <div class="map-bottom-info">
 
@@ -144,20 +166,25 @@ if (empty($_SESSION["support_csrf_token"])) {
                     <strong>Incident Status</strong>
 
                     <div class="legend-items">
+
                         <span>
-                            <i class="legend-dot pending"></i>
+                            <i class="legend-dot pending"
+                               aria-hidden="true"></i>
                             Pending
                         </span>
 
                         <span>
-                            <i class="legend-dot progress"></i>
+                            <i class="legend-dot progress"
+                               aria-hidden="true"></i>
                             In Progress
                         </span>
 
                         <span>
-                            <i class="legend-dot resolved"></i>
+                            <i class="legend-dot resolved"
+                               aria-hidden="true"></i>
                             Resolved
                         </span>
+
                     </div>
                 </div>
 
@@ -171,19 +198,25 @@ if (empty($_SESSION["support_csrf_token"])) {
 
         </section>
 
+        <!-- Map instructions -->
+
         <section class="map-help-section">
-            <div class="map-help-icon" aria-hidden="true">?</div>
+
+            <div class="map-help-icon" aria-hidden="true">
+                ?
+            </div>
 
             <div>
                 <h2>How to use the Community Map</h2>
 
-                <p>
+                <p id="map-help-text">
                     Click an incident marker to view its details.
                     Use the layer control in the upper-right corner
                     of the map to show or hide incident markers
                     and the heatmap.
                 </p>
             </div>
+
         </section>
 
     </main>

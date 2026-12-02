@@ -1,26 +1,43 @@
-
 <?php
 
 require_once __DIR__ . "/config/session.php";
 
-// Redirect administrators who are already logged in.
+header("Cache-Control: no-store");
+
+// Check existing admin session
 if (isset($_SESSION["user_id"])) {
 
-    require_once __DIR__ . "/config/database.php";
+    $lastActivity = $_SESSION["last_activity"] ?? 0;
 
-    $stmt = $pdo->prepare(
-        "SELECT role FROM users
-         WHERE user_id = ? AND account_status = 'active'"
-    );
+    if (
+        is_int($lastActivity) &&
+        time() - $lastActivity < 1800
+    ) {
 
-    $stmt->execute([$_SESSION["user_id"]]);
+        require_once __DIR__ . "/config/database.php";
 
-    $user = $stmt->fetch();
+        $stmt = $pdo->prepare(
+            "SELECT role FROM users
+             WHERE user_id = ?
+             AND account_status = 'active'"
+        );
 
-    if ($user && $user["role"] === "admin") {
-        header("Location: admin_dashboard.php");
-        exit;
+        $stmt->execute([$_SESSION["user_id"]]);
+
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($user && $user["role"] === "admin") {
+            header("Location: admin_dashboard.php");
+            exit;
+        }
     }
+}
+
+// Generate CSRF token
+if (empty($_SESSION["admin_login_csrf_token"])) {
+
+    $_SESSION["admin_login_csrf_token"] =
+        bin2hex(random_bytes(32));
 }
 
 ?>
@@ -49,10 +66,10 @@ if (isset($_SESSION["user_id"])) {
 
 <div class="login-page">
 
-    <!-- MAIN LOGIN CARD -->
     <main class="login-card">
 
-        <!-- LEFT BRANDING PANEL -->
+        <!-- Branding panel -->
+
         <section class="branding-panel">
 
             <div class="branding-content">
@@ -94,7 +111,8 @@ if (isset($_SESSION["user_id"])) {
 
         </section>
 
-        <!-- RIGHT LOGIN PANEL -->
+        <!-- Login panel -->
+
         <section class="form-panel">
 
             <div class="form-content">
@@ -131,8 +149,23 @@ if (isset($_SESSION["user_id"])) {
                     Sign in to access your administrator dashboard.
                 </p>
 
-                <!-- LOGIN FORM -->
-                <form id="admin-login-form">
+                <!-- Login form -->
+
+                <form
+                    id="admin-login-form"
+                    method="POST"
+                    action="api/admin_login.php"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= htmlspecialchars(
+                            $_SESSION["admin_login_csrf_token"],
+                            ENT_QUOTES,
+                            "UTF-8"
+                        ) ?>"
+                    >
 
                     <div class="form-group">
 
@@ -166,6 +199,7 @@ if (isset($_SESSION["user_id"])) {
                                 name="username"
                                 placeholder="Enter your username"
                                 autocomplete="username"
+                                maxlength="255"
                                 required
                             >
 
@@ -211,6 +245,7 @@ if (isset($_SESSION["user_id"])) {
                                 name="password"
                                 placeholder="Enter your password"
                                 autocomplete="current-password"
+                                maxlength="1024"
                                 required
                             >
 
@@ -220,6 +255,7 @@ if (isset($_SESSION["user_id"])) {
                                 id="password-toggle"
                                 aria-label="Show password"
                                 aria-pressed="false"
+                                aria-controls="admin-password"
                             >
                                 Show
                             </button>
@@ -272,7 +308,8 @@ if (isset($_SESSION["user_id"])) {
 
 </div>
 
-<!-- PASSWORD VISIBILITY -->
+<!-- Password visibility -->
+
 <script>
 "use strict";
 
@@ -284,7 +321,7 @@ const passwordToggle = document.getElementById(
     "password-toggle"
 );
 
-passwordToggle.addEventListener("click", function() {
+passwordToggle.addEventListener("click", function () {
 
     const isHidden = passwordInput.type === "password";
 
@@ -305,7 +342,6 @@ passwordToggle.addEventListener("click", function() {
 });
 </script>
 
-<!-- EXISTING LOGIN AUTHENTICATION -->
 <script src="admin_login.js"></script>
 
 </body>

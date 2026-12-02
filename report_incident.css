@@ -1,8 +1,5 @@
 
-/* =========================================
-   BARANGAY CHRYSANTHEMUM
-   REPORT AN INCIDENT PAGE
-========================================= */
+/*  BARANGAY CHRYSANTHEMUM REPORT AN INCIDENT PAGE */
 
 /* THEME VARIABLES */
 
@@ -28,9 +25,7 @@ body {
     font-family: Arial, sans-serif;
 }
 
-/* =========================================
-   MAIN REPORT CONTAINER
-========================================= */
+/* MAIN REPORT CONTAINER */
 
 .report-container {
     max-width: 900px;
@@ -42,9 +37,7 @@ body {
     box-shadow: 0 12px 40px rgba(28, 40, 109, 0.07);
 }
 
-/* =========================================
-   RESIDENT PORTAL TOP NAVIGATION
-========================================= */
+/* RESIDENT PORTAL TOP NAVIGATION */
 
 .report-topbar {
     display: flex;
@@ -125,9 +118,7 @@ body {
     outline-offset: 3px;
 }
 
-/* =========================================
-   REPORT HEADER / HERO SECTION
-========================================= */
+/* REPORT HEADER / HERO SECTION */
 
 .report-header {
     margin-bottom: 32px;
@@ -168,9 +159,7 @@ body {
     line-height: 1.8;
 }
 
-/* =========================================
-   FORM SECTION HEADINGS
-========================================= */
+/* FORM SECTION HEADINGS */
 
 .form-section-heading {
     display: flex;
@@ -206,9 +195,7 @@ body {
     font-size: 12px;
 }
 
-/* =========================================
-   FORM FIELDS
-========================================= */
+/* FORM FIELDS */
 
 .form-group {
     margin-bottom: 24px;
@@ -217,7 +204,7 @@ body {
 .form-group label,
 .map-toolbar-title {
     display: block;
-    margin-bottom: 9px;
+    margin: 0;
     color: #263248;
     font-size: 14px;
     font-weight: 700;
@@ -254,9 +241,7 @@ body {
     box-shadow: 0 0 0 3px rgba(39, 53, 139, 0.1);
 }
 
-/* =========================================
-   ADDRESS SEARCH
-========================================= */
+/* ADDRESS SEARCH*/
 
 .address-search-row {
     display: flex;
@@ -294,14 +279,13 @@ body {
 }
 
 .search-location-button:disabled,
-.my-location-button:disabled {
+.my-location-button:disabled,
+#submit-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
 
-/* =========================================
-   HELPER TEXT AND LOCATION STATUS
-========================================= */
+/* HELPER TEXT AND LOCATION STATUS */
 
 .helper-text {
     margin: 9px 0 0;
@@ -320,9 +304,7 @@ body {
     display: none;
 }
 
-/* =========================================
-   ADDRESS SUGGESTIONS
-========================================= */
+/*  ADDRESS SUGGESTIONS */
 
 .address-suggestions {
     margin-top: 8px;
@@ -359,9 +341,7 @@ body {
     background: #EEF2FF;
 }
 
-/* =========================================
-   MAP TOOLBAR
-========================================= */
+/* MAP TOOLBAR */
 
 .map-toolbar {
     display: flex;
@@ -371,13 +351,8 @@ body {
     margin-bottom: 12px;
 }
 
-.map-toolbar-title {
-    margin: 0;
-}
 
-/* =========================================
-   LEAFLET INCIDENT MAP
-========================================= */
+/* LEAFLET INCIDENT MAP */
 
 #incident-map {
     width: 100%;
@@ -392,9 +367,7 @@ body {
     margin-bottom: 25px;
 }
 
-/* =========================================
-   PHOTO UPLOAD
-========================================= */
+/* PHOTO UPLOAD */
 
 .form-group input[type="file"] {
     display: block;
@@ -406,9 +379,7 @@ body {
     color: var(--text-dark);
 }
 
-/* =========================================
-   FORM MESSAGES
-========================================= */
+/* FORM MESSAGES */
 
 #form-message {
     margin: 20px 0;
@@ -421,9 +392,7 @@ body {
     display: none;
 }
 
-/* =========================================
-   FORM ACTION BUTTONS
-========================================= */
+/* FORM ACTION BUTTONS */
 
 .form-actions {
     display: flex;
@@ -468,14 +437,8 @@ body {
     background: var(--primary-blue-dark);
 }
 
-#submit-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
 
-/* =========================================
-   MOBILE RESPONSIVENESS
-========================================= */
+/* MOBILE RESPONSIVENESS */
 
 @media (max-width: 600px) {
 
@@ -569,9 +532,7 @@ body {
     }
 }
 
-/* =========================================
-   SMALL MOBILE SCREENS
-========================================= */
+/* SMALL MOBILE SCREENS */
 
 @media (max-width: 420px) {
 
@@ -590,5 +551,37 @@ body {
 
     .report-header h1 {
         font-size: 24px;
+    }
+}
+
+/* Keyboard accessibility */
+
+.report-container a:focus-visible,
+.report-container button:focus-visible,
+.report-container input:focus-visible,
+.report-container select:focus-visible,
+.report-container textarea:focus-visible,
+#incident-map:focus-visible {
+    outline: 3px solid var(--primary-blue);
+    outline-offset: 3px;
+}
+
+.address-suggestion:focus-visible {
+    outline-offset: -3px;
+}
+
+.report-header p {
+    overflow-wrap: anywhere;
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+    .report-container a,
+    .report-container button,
+    .report-container input,
+    .report-container select,
+    .report-container textarea {
+        transition: none;
     }
 }

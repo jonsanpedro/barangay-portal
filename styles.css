@@ -1,12 +1,7 @@
 
-/* =========================================
-   BARANGAY CHRYSANTHEMUM PORTAL
-   HOMEPAGE STYLES
-========================================= */
+/* BARANGAY CHRYSANTHEMUM PORTAL HOMEPAGE STYLES */
 
-/* =========================================
-   1. ROOT VARIABLES
-========================================= */
+/* ROOT VARIABLES */
 
 :root {
     --primary-blue: #27358B;
@@ -28,9 +23,7 @@
     --radius-lg: 18px;
 }
 
-/* =========================================
-   2. GLOBAL RESET
-========================================= */
+/* GLOBAL RESET*/
 
 *,
 *::before,
@@ -78,9 +71,7 @@ img {
     outline-offset: 3px;
 }
 
-/* =========================================
-   3. HEADER AND NAVIGATION
-========================================= */
+/* HEADER AND NAVIGATION */
 
 header {
     position: relative;
@@ -213,9 +204,7 @@ nav #logout-button:hover {
     padding: 8px;
 }
 
-/* =========================================
-   4. HERO SECTION
-========================================= */
+/* HERO SECTION*/
 
 .hero {
     position: relative;
@@ -470,9 +459,7 @@ nav #logout-button:hover {
     font-size: 18px;
 }
 
-/* =========================================
-   5. SHARED SECTION STYLING
-========================================= */
+/* 5. SHARED SECTION STYLING */
 
 .how-it-works,
 .portal-features,
@@ -513,9 +500,7 @@ nav #logout-button:hover {
     letter-spacing: 2px;
 }
 
-/* =========================================
-   6. HOW IT WORKS
-========================================= */
+/* 6. HOW IT WORKS*/
 
 .how-it-works {
     background: #FFFFFF;
@@ -600,9 +585,7 @@ nav #logout-button:hover {
     line-height: 1.8;
 }
 
-/* =========================================
-   7. PORTAL FEATURES
-========================================= */
+/* 7. PORTAL FEATURES */
 
 .portal-features {
     background: #F7F9FE;
@@ -686,9 +669,7 @@ nav #logout-button:hover {
     line-height: 1.8;
 }
 
-/* =========================================
-   8. ANNOUNCEMENTS
-========================================= */
+/* 8. ANNOUNCEMENTS */
 
 .announcements {
     background: #FFFFFF;
@@ -768,9 +749,7 @@ nav #logout-button:hover {
     font-weight: 700;
 }
 
-/* =========================================
-   9. FOOTER
-========================================= */
+/* FOOTER*/
 
 .site-footer {
     padding: 65px 5% 25px;
@@ -860,9 +839,7 @@ nav #logout-button:hover {
     font-size: 12px;
 }
 
-/* =========================================
-   10. MODAL BACKDROP
-========================================= */
+/* MODAL BACKDROP */
 
 .modal[hidden] {
     display: none !important;
@@ -890,9 +867,7 @@ body.modal-open {
     overflow: hidden;
 }
 
-/* =========================================
-   11. BASIC MODAL FALLBACK
-========================================= */
+/* BASIC MODAL FALLBACK*/
 
 .modal-content {
     position: relative;
@@ -924,9 +899,7 @@ body.modal-open {
     line-height: 1.5;
 }
 
-/* =========================================
-   12. MODERN LOGIN AND REGISTRATION MODALS
-========================================= */
+/* LOGIN AND REGISTRATION MODALS */
 
 .modal .modern-modal {
     position: relative;
@@ -955,9 +928,7 @@ body.modal-open {
     max-width: 1150px;
 }
 
-/* =========================================
-   13. LEFT MODAL BRANDING PANEL
-========================================= */
+/* LEFT MODAL BRANDING PANEL*/
 
 .modal-branding {
     position: relative;
@@ -1017,9 +988,7 @@ body.modal-open {
     border: 1px solid rgba(244, 184, 63, 0.28);
 }
 
-/* =========================================
-   14. MODAL CENTER BRANDING CONTENT
-========================================= */
+/* MODAL CENTER BRANDING CONTENT*/
 
 .modal-brand-center {
     position: relative;
@@ -1180,9 +1149,7 @@ body.modal-open {
     border-radius: 50%;
 }
 
-/* =========================================
-   15. RIGHT MODAL FORM PANEL
-========================================= */
+/* RIGHT MODAL FORM PANEL */
 
 .modal-form-panel {
     position: relative;
@@ -1269,9 +1236,7 @@ body.modal-open {
     text-align: center;
 }
 
-/* =========================================
-   16. MODAL FORM FIELDS
-========================================= */
+/* MODAL FORM FIELDS*/
 
 .modal .form-group {
     min-width: 0;
@@ -1357,9 +1322,7 @@ body.modal-open {
     background: #EEF2FF;
 }
 
-/* =========================================
-   17. MODAL SUBMIT BUTTON
-========================================= */
+/* MODAL SUBMIT BUTTON */
 
 .modal .modal-submit {
     display: block;
@@ -1393,9 +1356,7 @@ body.modal-open {
     cursor: wait;
 }
 
-/* =========================================
-   18. MODAL LINKS AND SECURITY NOTICE
-========================================= */
+/* MODAL LINKS AND SECURITY NOTICE*/
 
 .modal .modal-switch {
     margin: 23px 0;
@@ -1439,9 +1400,7 @@ body.modal-open {
     text-align: center;
 }
 
-/* =========================================
-   19. REGISTRATION FORM GRID
-========================================= */
+/* REGISTRATION FORM GRID */
 
 .modal-form-grid {
     display: grid;
@@ -1460,9 +1419,7 @@ body.modal-open {
     font-size: 12px;
 }
 
-/* =========================================
-   20. TABLET RESPONSIVENESS
-========================================= */
+/*ABLET RESPONSIVENESS*/
 
 @media (max-width: 1050px) {
 
@@ -1603,9 +1560,7 @@ body.modal-open {
     }
 }
 
-/* =========================================
-   21. MOBILE RESPONSIVENESS
-========================================= */
+/* MOBILE RESPONSIVENESS */
 
 @media (max-width: 768px) {
 
@@ -1841,9 +1796,7 @@ body.modal-open {
     }
 }
 
-/* =========================================
-   22. ACCESSIBILITY
-========================================= */
+/* ACCESSIBILITY */
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -1856,9 +1809,7 @@ body.modal-open {
     }
 }
 
-/* =========================================
-   RESIDENT DASHBOARD NAVIGATION LINK
-========================================= */
+/* RESIDENT DASHBOARD NAVIGATION LINK */
 
 nav #account-name.resident-dashboard-link {
     display: inline-flex;
@@ -1936,9 +1887,7 @@ nav #account-name.resident-dashboard-link:hover {
     object-fit: contain;
 }
 
-/* =====================================
-   FOOTER OFFICIAL BARANGAY LOGO
-===================================== */
+/* FOOTER OFFICIAL BARANGAY LOGO */
 
 .footer-brand-heading {
     display: flex;
@@ -1994,10 +1943,7 @@ nav #account-name.resident-dashboard-link:hover {
 }
 
 
-/* ==========================================
-   BARANGAY CHRYSANTHEMUM
-   MODERN ANNOUNCEMENTS REDESIGN
-========================================== */
+/* BARANGAY CHRYSANTHEMUM ANNOUNCEMENTS REDESIGN*/
 
 .announcements {
     position: relative;
@@ -2037,9 +1983,7 @@ nav #account-name.resident-dashboard-link:hover {
     pointer-events: none;
 }
 
-/* ==========================================
-   SECTION HEADING
-========================================== */
+/*SECTION HEADING*/
 
 .announcements-heading {
     position: relative;
@@ -2084,9 +2028,7 @@ nav #account-name.resident-dashboard-link:hover {
     line-height: 1.9;
 }
 
-/* ==========================================
-   COMMUNITY BULLETIN BANNER
-========================================== */
+/* COMMUNITY BULLETIN BANNER*/
 
 .announcements-intro {
     position: relative;
@@ -2181,9 +2123,7 @@ nav #account-name.resident-dashboard-link:hover {
     background: #F4B83F;
 }
 
-/* ==========================================
-   ANNOUNCEMENT CARDS GRID
-========================================== */
+/* ANNOUNCEMENT CARDS GRID */
 
 .announcements .announcements-container {
     position: relative;
@@ -2212,9 +2152,7 @@ nav #account-name.resident-dashboard-link:hover {
     font-size: 14px;
 }
 
-/* ==========================================
-   INDIVIDUAL ANNOUNCEMENT CARD
-========================================== */
+/* INDIVIDUAL ANNOUNCEMENT CARD*/
 
 .announcements .announcement-card {
     position: relative;
@@ -2292,9 +2230,7 @@ nav #account-name.resident-dashboard-link:hover {
     z-index: 1;
 }
 
-/* ==========================================
-   ANNOUNCEMENT DATE
-========================================== */
+/* ANNOUNCEMENT DATE */
 
 .announcements .announcement-date {
     display: inline-flex;
@@ -2315,9 +2251,7 @@ nav #account-name.resident-dashboard-link:hover {
     line-height: 1.5;
 }
 
-/* ==========================================
-   ANNOUNCEMENT TITLE
-========================================== */
+/* ANNOUNCEMENT TITLE */
 
 .announcements .announcement-card h3 {
     margin: 0 0 16px;
@@ -2331,9 +2265,7 @@ nav #account-name.resident-dashboard-link:hover {
     overflow-wrap: anywhere;
 }
 
-/* ==========================================
-   ANNOUNCEMENT DESCRIPTION
-========================================== */
+/* ANNOUNCEMENT DESCRIPTION */
 
 .announcements .announcement-card p {
     margin: 0;
@@ -2346,7 +2278,7 @@ nav #account-name.resident-dashboard-link:hover {
     overflow-wrap: anywhere;
 }
 
-/* Links already supplied by announcements.js */
+/* Links for announcements.js */
 
 .announcements .announcement-card a {
     display: inline-flex;
@@ -2369,9 +2301,7 @@ nav #account-name.resident-dashboard-link:hover {
     text-decoration: underline;
 }
 
-/* ==========================================
-   BOTTOM INFORMATION
-========================================== */
+/* BOTTOM INFORMATION */
 
 .announcements-footer {
     display: flex;
@@ -2401,9 +2331,7 @@ nav #account-name.resident-dashboard-link:hover {
     line-height: 1.6;
 }
 
-/* ==========================================
-   TABLET RESPONSIVENESS
-========================================== */
+/*  TABLET RESPONSIVENESS */
 
 @media (max-width: 1000px) {
 
@@ -2416,9 +2344,7 @@ nav #account-name.resident-dashboard-link:hover {
     }
 }
 
-/* ==========================================
-   MOBILE RESPONSIVENESS
-========================================== */
+/* MOBILE RESPONSIVENESS */
 
 @media (max-width: 700px) {
 
@@ -2493,9 +2419,7 @@ nav #account-name.resident-dashboard-link:hover {
     }
 }
 
-/* ==========================================
-   ACCESSIBILITY
-========================================== */
+/* ACCESSIBILITY*/
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -2506,4 +2430,40 @@ nav #account-name.resident-dashboard-link:hover {
     .announcements .announcement-card:hover {
         transform: none;
     }
+}
+
+/* Login and registration messages */
+
+.modal-message,
+.portal-message {
+    padding: 12px 15px;
+    border: 1px solid #FECACA;
+    border-radius: 9px;
+    background: #FEF2F2;
+    color: #B91C1C;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.modal-message {
+    margin: 0 0 16px;
+}
+
+.modal-message:empty,
+.portal-message:empty {
+    display: none;
+}
+
+.modal-message.success,
+.portal-message.success {
+    background: #F0FDF4;
+    border-color: #BBF7D0;
+    color: #166534;
+}
+
+.portal-message {
+    max-width: 1200px;
+    margin: 16px auto;
+    width: 90%;
 }

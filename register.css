@@ -24,9 +24,7 @@ body {
     color: var(--text-dark);
 }
 
-/* =========================
-   PAGE BACKGROUND
-========================= */
+/* PAGE BACKGROUND */
 
 .register-page {
     min-height: 100vh;
@@ -50,9 +48,7 @@ body {
         #FAFAF7;
 }
 
-/* =========================
-   MAIN REGISTRATION CARD
-========================= */
+/* MAIN REGISTRATION CARD */
 
 .register-card {
     width: 100%;
@@ -67,9 +63,7 @@ body {
         0 20px 65px rgba(28, 40, 109, 0.14);
 }
 
-/* =========================
-   LEFT BRANDING PANEL
-========================= */
+/* LEFT BRANDING PANEL */
 
 .branding-panel {
     position: relative;
@@ -133,9 +127,7 @@ body {
     margin: auto 0;
 }
 
-/* =========================
-   BARANGAY LOGO
-========================= */
+/* BARANGAY LOGO */
 
 .brand-seal {
     width: 125px;
@@ -165,9 +157,7 @@ body {
     filter: none;
 }
 
-/* =========================
-   BRANDING TEXT
-========================= */
+/* BRANDING TEXT */
 
 .brand-eyebrow {
     color: var(--accent-yellow);
@@ -235,9 +225,7 @@ body {
     background: var(--accent-yellow);
 }
 
-/* =========================
-   RIGHT FORM PANEL
-========================= */
+/* RIGHT FORM PANEL */
 
 .form-panel {
     display: flex;
@@ -252,9 +240,7 @@ body {
     max-width: 530px;
 }
 
-/* =========================
-   REGISTRATION ICON
-========================= */
+/* REGISTRATION ICON */
 
 .register-icon {
     width: 60px;
@@ -267,28 +253,22 @@ body {
     color: var(--primary-blue);
 }
 
-/* =========================
-   WELCOME TEXT
-========================= */
+/* WELCOME TEXT */
 
 .welcome-title {
     font-size: 27px;
     font-weight: 800;
-    text-align: center;
     margin: 0 0 10px;
 }
 
 .welcome-description {
     font-size: 14px;
     line-height: 1.6;
-    text-align: center;
     color: var(--text-muted);
     margin: 0 0 28px;
 }
 
-/* =========================
-   FORM GRID
-========================= */
+/* FORM GRID */
 
 .form-grid {
     display: grid;
@@ -501,12 +481,9 @@ body {
     line-height: 1.6;
 }
 
-/* =========================
-   FOOTER TEXT
-========================= */
+/* FOOTER TEXT */
 
 .footer-text {
-    text-align: center;
     margin: 20px 0 0;
     color: #94A3B8;
     font-size: 11px;
@@ -514,14 +491,11 @@ body {
 
 .page-footer {
     margin-top: 25px;
-    text-align: center;
     font-size: 12px;
     color: var(--text-muted);
 }
 
-/* =========================
-   TABLET RESPONSIVENESS
-========================= */
+/* TABLET RESPONSIVENESS */
 
 @media (max-width: 900px) {
 
@@ -558,9 +532,7 @@ body {
     }
 }
 
-/* =========================
-   MOBILE RESPONSIVENESS
-========================= */
+/* MOBILE RESPONSIVENESS */
 
 @media (max-width: 520px) {
 
@@ -639,9 +611,7 @@ body {
     }
 }
 
-/* =========================
-   ACCESSIBILITY
-========================= */
+/* ACCESSIBILITY */
 
 @media (prefers-reduced-motion: reduce) {
 

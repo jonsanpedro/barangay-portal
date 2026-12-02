@@ -1,20 +1,19 @@
-
 <?php
-// REPLACE FILE: api/update_processing_status.php
 
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/email_notifications.php';
 
+// Admin authentication
 $admin = requireRole('admin');
 
-// Accept POST requests only.
+// Accept POST requests only
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
     http_response_code(405);
     exit('Method not allowed.');
 }
 
-// Validate CSRF token.
+// CSRF validation
 $submittedToken = $_POST['csrf_token'] ?? '';
 $sessionToken = $_SESSION['admin_csrf_token'] ?? '';
 
@@ -28,7 +27,7 @@ if (
     exit('Invalid security token.');
 }
 
-// Validate incident ID.
+// Validate incident ID
 $incidentId = filter_input(
     INPUT_POST,
     'incident_id',
@@ -41,7 +40,7 @@ if (!$incidentId) {
     exit('Invalid incident ID.');
 }
 
-// Validate processing status.
+// Validate processing status
 $status = $_POST['processing_status'] ?? '';
 
 $allowedStatuses = [
@@ -50,10 +49,7 @@ $allowedStatuses = [
     'Resolved'
 ];
 
-if (
-    !is_string($status) ||
-    !in_array($status, $allowedStatuses, true)
-) {
+if (!is_string($status) || !in_array($status, $allowedStatuses, true)) {
     http_response_code(422);
     exit('Invalid processing status.');
 }
@@ -62,9 +58,7 @@ try {
 
     $pdo->beginTransaction();
 
-    // Lock the incident during status update.
-    // The resident's registered email is stored
-    // in the users.email column.
+    // Get incident details and resident email
     $stmt = $pdo->prepare(
         'SELECT
             i.processing_status,
@@ -72,27 +66,22 @@ try {
             i.title,
             u.email
          FROM incidents i
-         INNER JOIN users u
-             ON u.user_id = i.resident_id
+         INNER JOIN users u ON u.user_id = i.resident_id
          WHERE i.incident_id = ?
          FOR UPDATE'
     );
 
     $stmt->execute([$incidentId]);
-
     $incident = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$incident) {
-
         $pdo->rollBack();
-
         http_response_code(404);
         exit('Incident not found.');
     }
 
-    // Avoid sending duplicate status notifications.
-    $changed =
-        $incident['processing_status'] !== $status;
+    // Update only when the status changes
+    $changed = $incident['processing_status'] !== $status;
 
     if ($changed) {
 
@@ -102,21 +91,15 @@ try {
              WHERE incident_id = ?'
         );
 
-        $update->execute([
-            $status,
-            $incidentId
-        ]);
+        $update->execute([$status, $incidentId]);
     }
 
-    // Save the status update before sending email.
     $pdo->commit();
 
-    // Email failure must not undo a valid update.
+    // Send email notification
     if ($changed) {
 
-        $subject =
-            'Incident Status Update - ' .
-            $incident['reference_number'];
+        $subject = 'Incident Status Update - ' . $incident['reference_number'];
 
         $body =
             "Barangay Chrysanthemum Portal\n\n" .
@@ -128,22 +111,22 @@ try {
             "This is an automated notification. Do not reply.";
 
         try {
+
             sendPortalEmail(
-             (string) $incident['email'],
+                (string) $incident['email'],
                 $subject,
                 $body
             );
-            } catch (Throwable $emailError) {
-            error_log(
-            'Status saved, but notification failed.'
-            );
+
+        } catch (Throwable $emailError) {
+
+            error_log('Status saved, but notification failed.');
         }
     }
 
-    // Return to admin incident details.
+    // Return to incident details
     header(
-        'Location: ../admin_incident_details.php?id=' .
-        $incidentId,
+        'Location: ../admin_incident_details.php?id=' . $incidentId,
         true,
         303
     );
@@ -156,12 +139,8 @@ try {
         $pdo->rollBack();
     }
 
-    error_log(
-        'Processing status update failed: ' .
-        $e->getMessage()
-    );
+    error_log('Processing status update failed: ' . $e->getMessage());
 
     http_response_code(500);
-
     exit('Unable to update processing status.');
 }

@@ -1,26 +1,16 @@
 
-/* =====================================
-   DYNAMIC BARANGAY ANNOUNCEMENTS
-===================================== */
-
-const announcementsContainer = document.getElementById(
-    "announcements-container"
-);
+const announcementsContainer = document.getElementById("announcements-container");
 
 async function loadAnnouncements() {
-
     if (!announcementsContainer) {
         return;
     }
 
     try {
-        const response = await fetch(
-            "api/get_announcements.php",
-            {
-                method: "GET",
-                cache: "no-store"
-            }
-        );
+        const response = await fetch("api/get_announcements.php", {
+            method: "GET",
+            cache: "no-store"
+        });
 
         if (!response.ok) {
             throw new Error("Failed to load announcements.");
@@ -32,25 +22,18 @@ async function loadAnnouncements() {
             throw new Error("Invalid announcements response.");
         }
 
-        // Clear the loading message.
         announcementsContainer.replaceChildren();
 
-        // Display a message if there are no announcements.
         if (data.announcements.length === 0) {
+            const message = document.createElement("p");
+            message.textContent = "No announcements available at the moment.";
 
-            const emptyMessage = document.createElement("p");
-
-            emptyMessage.textContent =
-                "No announcements available at the moment.";
-
-            announcementsContainer.appendChild(emptyMessage);
-
+            announcementsContainer.appendChild(message);
             return;
         }
 
-        // Create an announcement card for each record.
-        data.announcements.forEach(function(announcement) {
-
+        // Display announcement cards
+        data.announcements.forEach(function (announcement) {
             const card = document.createElement("article");
             card.className = "announcement-card";
 
@@ -63,14 +46,11 @@ async function loadAnnouncements() {
 
                 const publishedDate = new Date(year, month - 1, day);
 
-                date.textContent = publishedDate.toLocaleDateString(
-                    "en-US",
-                    {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric"
-                    }
-                );
+                date.textContent = publishedDate.toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric"
+                });
             } else {
                 date.textContent = "Date unavailable";
             }
@@ -81,15 +61,11 @@ async function loadAnnouncements() {
             const content = document.createElement("p");
             content.textContent = announcement.content;
 
-            card.appendChild(date);
-            card.appendChild(title);
-            card.appendChild(content);
-
+            card.append(date, title, content);
             announcementsContainer.appendChild(card);
         });
 
     } catch (error) {
-
         console.error("Announcements error:", error);
 
         announcementsContainer.textContent =
@@ -97,5 +73,4 @@ async function loadAnnouncements() {
     }
 }
 
-// Load announcements when the page opens.
 loadAnnouncements();

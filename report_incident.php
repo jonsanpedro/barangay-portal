@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . "/config/auth.php";
 
@@ -36,39 +35,42 @@ $firstName = htmlspecialchars(
 
 <main class="report-container">
 
-    
-<header class="report-topbar">
+    <!-- Top navigation -->
 
-    <a
-        href="resident_dashboard.php"
-        class="report-topbar-identity"
-    >
-        <img
-            src="images/barangay_logo_updated.png"
-            alt="Barangay Chrysanthemum Official Logo"
-            class="report-topbar-logo"
-            width="54"
-            height="54"
+    <header class="report-topbar">
+
+        <a
+            href="resident_dashboard.php"
+            class="report-topbar-identity"
         >
+            <img
+                src="images/barangay_logo_updated.png"
+                alt="Barangay Chrysanthemum Official Logo"
+                class="report-topbar-logo"
+                width="54"
+                height="54"
+            >
 
-        <span class="report-topbar-branding">
-            <strong>Barangay Chrysanthemum</strong>
-            <small>Resident Portal</small>
-        </span>
-    </a>
+            <span class="report-topbar-branding">
+                <strong>Barangay Chrysanthemum</strong>
+                <small>Resident Portal</small>
+            </span>
+        </a>
 
-    <a
-        href="resident_dashboard.php"
-        class="back-link"
-    >
-        <span aria-hidden="true">&larr;</span>
-        Back to Dashboard
-    </a>
+        <a
+            href="resident_dashboard.php"
+            class="back-link"
+        >
+            <span aria-hidden="true">&larr;</span>
+            Back to Dashboard
+        </a>
 
-</header>
+    </header>
 
+    <!-- Page heading -->
 
     <header class="report-header">
+
         <div class="header-badge">
             COMMUNITY REPORTING
         </div>
@@ -80,7 +82,10 @@ $firstName = htmlspecialchars(
             Help improve our community by reporting
             incidents that need barangay attention.
         </p>
+
     </header>
+
+    <!-- Incident report form -->
 
     <form
         id="incident-form"
@@ -98,30 +103,54 @@ $firstName = htmlspecialchars(
             ) ?>"
         >
 
+        <!-- Incident details -->
+
         <div class="form-section-heading">
+
             <span class="section-number">01</span>
+
             <div>
                 <h2>Incident Details</h2>
                 <p>Tell us what happened.</p>
             </div>
+
         </div>
 
         <div class="form-group">
-            <label for="category">Incident Category *</label>
+
+            <label for="category">
+                Incident Category *
+            </label>
 
             <select id="category" name="category" required>
                 <option value="">Select category</option>
-                <option value="Road and Infrastructure">Road and Infrastructure</option>
-                <option value="Street Lighting">Street Lighting</option>
-                <option value="Drainage and Flooding">Drainage and Flooding</option>
-                <option value="Waste Management">Waste Management</option>
-                <option value="Public Safety">Public Safety</option>
-                <option value="Other">Other</option>
+                <option value="Road and Infrastructure">
+                    Road and Infrastructure
+                </option>
+                <option value="Street Lighting">
+                    Street Lighting
+                </option>
+                <option value="Drainage and Flooding">
+                    Drainage and Flooding
+                </option>
+                <option value="Waste Management">
+                    Waste Management
+                </option>
+                <option value="Public Safety">
+                    Public Safety
+                </option>
+                <option value="Other">
+                    Other
+                </option>
             </select>
+
         </div>
 
         <div class="form-group">
-            <label for="title">Incident Title *</label>
+
+            <label for="title">
+                Incident Title *
+            </label>
 
             <input
                 type="text"
@@ -131,10 +160,14 @@ $firstName = htmlspecialchars(
                 placeholder="e.g., Broken streetlight"
                 required
             >
+
         </div>
 
         <div class="form-group">
-            <label for="description">Description *</label>
+
+            <label for="description">
+                Description *
+            </label>
 
             <textarea
                 id="description"
@@ -143,22 +176,30 @@ $firstName = htmlspecialchars(
                 placeholder="Describe what happened and provide helpful details..."
                 required
             ></textarea>
+
         </div>
 
+        <!-- Incident location -->
+
         <div class="form-section-heading location-heading">
+
             <span class="section-number">02</span>
+
             <div>
                 <h2>Incident Location</h2>
                 <p>Help us locate the incident accurately.</p>
             </div>
+
         </div>
 
         <div class="form-group">
+
             <label for="location_address">
                 Written Address or Landmark *
             </label>
 
             <div class="address-search-row">
+
                 <input
                     type="text"
                     id="location_address"
@@ -166,6 +207,7 @@ $firstName = htmlspecialchars(
                     maxlength="255"
                     placeholder="Search street, landmark, or nearby establishment"
                     autocomplete="off"
+                    aria-describedby="address-help"
                     required
                 >
 
@@ -176,9 +218,10 @@ $firstName = htmlspecialchars(
                 >
                     Search
                 </button>
+
             </div>
 
-            <p class="helper-text">
+            <p class="helper-text" id="address-help">
                 Type an address and select a suggested location,
                 or press Search.
             </p>
@@ -195,9 +238,13 @@ $firstName = htmlspecialchars(
                 role="status"
                 aria-live="polite"
             ></p>
+
         </div>
 
+        <!-- Incident map -->
+
         <div class="map-toolbar">
+
             <span class="map-toolbar-title">
                 Select Incident Location on Map *
             </span>
@@ -209,11 +256,17 @@ $firstName = htmlspecialchars(
             >
                 ◎ Use My Location
             </button>
+
         </div>
 
-        <div id="incident-map"></div>
+        <div
+            id="incident-map"
+            role="region"
+            aria-label="Incident location map"
+            aria-describedby="map-instructions"
+        ></div>
 
-        <p class="helper-text map-helper">
+        <p class="helper-text map-helper" id="map-instructions">
             Click the map or drag the pin to adjust the
             exact incident location.
         </p>
@@ -230,15 +283,25 @@ $firstName = htmlspecialchars(
             name="longitude"
         >
 
+        <!-- Supporting photo -->
+
         <div class="form-section-heading photo-heading">
+
             <span class="section-number">03</span>
+
             <div>
                 <h2>Supporting Photo</h2>
-                <p>Add a photo to help barangay personnel understand the incident.</p>
+
+                <p>
+                    Add a photo to help barangay personnel
+                    understand the incident.
+                </p>
             </div>
+
         </div>
 
         <div class="form-group">
+
             <label for="photo">
                 Incident Photo (Optional)
             </label>
@@ -248,12 +311,17 @@ $firstName = htmlspecialchars(
                 id="photo"
                 name="photo"
                 accept="image/jpeg,image/png,image/webp"
+                aria-describedby="photo-help"
             >
 
-            <p class="helper-text">
+            <p class="helper-text" id="photo-help">
                 Accepted formats: JPG, PNG, and WebP.
+                Maximum file size: 5 MB.
             </p>
+
         </div>
+
+        <!-- Form message -->
 
         <p
             id="form-message"
@@ -261,7 +329,10 @@ $firstName = htmlspecialchars(
             aria-live="polite"
         ></p>
 
+        <!-- Form buttons -->
+
         <div class="form-actions">
+
             <a
                 href="resident_dashboard.php"
                 class="cancel-button"
@@ -272,6 +343,7 @@ $firstName = htmlspecialchars(
             <button type="submit" id="submit-button">
                 Submit Incident Report
             </button>
+
         </div>
 
     </form>

@@ -1,4 +1,3 @@
-
 <?php
 
 require_once __DIR__ . "/../config/auth.php";
@@ -13,14 +12,17 @@ function respond(int $status, array $data): void
     exit;
 }
 
+// Accept GET requests only
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     header("Allow: GET");
+
     respond(405, [
         "success" => false,
         "message" => "Method not allowed."
     ]);
 }
 
+// Check logged-in user
 $userId = (int) ($_SESSION["user_id"] ?? 0);
 
 if ($userId <= 0) {
@@ -31,11 +33,13 @@ if ($userId <= 0) {
 }
 
 try {
+
+    // Check active user account
     $userStmt = $pdo->prepare(
         "SELECT role
          FROM users
          WHERE user_id = ?
-           AND account_status = 'active'
+         AND account_status = 'active'
          LIMIT 1"
     );
 
@@ -51,6 +55,7 @@ try {
 
     $user = requireRole($role);
 
+    // Validate incident ID
     $incidentId = filter_input(
         INPUT_GET,
         "incident_id",
@@ -65,21 +70,21 @@ try {
         ]);
     }
 
-    // Residents can read only their own incident.
+    // Check incident access
     if ($role === "resident") {
+
         $incidentStmt = $pdo->prepare(
             "SELECT incident_id
              FROM incidents
              WHERE incident_id = ?
-               AND resident_id = ?
+             AND resident_id = ?
              LIMIT 1"
         );
 
-        $incidentStmt->execute([
-            $incidentId,
-            $userId
-        ]);
+        $incidentStmt->execute([$incidentId, $userId]);
+
     } else {
+
         $incidentStmt = $pdo->prepare(
             "SELECT incident_id
              FROM incidents
@@ -97,6 +102,7 @@ try {
         ]);
     }
 
+    // Get incident messages
     $stmt = $pdo->prepare(
         "SELECT
             c.comment_id,
@@ -109,7 +115,7 @@ try {
             u.role
          FROM incident_comments c
          INNER JOIN users u
-             ON c.user_id = u.user_id
+         ON c.user_id = u.user_id
          WHERE c.incident_id = ?
          ORDER BY c.created_at ASC, c.comment_id ASC"
     );
@@ -117,32 +123,38 @@ try {
     $stmt->execute([$incidentId]);
 
     $messages = [];
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    foreach ($rows as $row) {
 
+        // Validate evidence path
         $path = $row["evidence_path"];
-
         $safePath = null;
 
         if (
             is_string($path) &&
             preg_match(
-                '~^uploads/incidents/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$~i',
+                '~^uploads/incidents/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$~iD',
                 $path
             )
         ) {
             $safePath = $path;
         }
 
+        // Identify message author
+        $isAdmin = $row["role"] === "admin";
+
+        $author = $isAdmin
+            ? "Barangay Administrator"
+            : $row["first_name"] . " " . $row["last_name"];
+
         $messages[] = [
             "comment_id" => (int) $row["comment_id"],
             "comment_text" => $row["comment_text"],
             "evidence_path" => $safePath,
             "created_at" => $row["created_at"],
-            "author" => $row["role"] === "admin"
-                ? "Barangay Administrator"
-                : $row["first_name"] . " " . $row["last_name"],
-            "is_admin" => $row["role"] === "admin",
+            "author" => $author,
+            "is_admin" => $isAdmin,
             "is_mine" => (int) $row["user_id"] === $userId
         ];
     }
@@ -153,9 +165,8 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    error_log(
-        "Incident messaging error: " . $e->getMessage()
-    );
+
+    error_log("Incident messaging error: " . $e->getMessage());
 
     respond(500, [
         "success" => false,

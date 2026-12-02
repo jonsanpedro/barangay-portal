@@ -1,13 +1,11 @@
-
 <?php
-// REPLACE EXISTING INCIDENT SUBMISSION API.
-// Keep the original filename if it differs.
 
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/email_notifications.php';
 
-// Only authenticated residents can submit incidents.
+// Resident authentication
 $resident = requireRole('resident');
+$residentId = $resident['user_id'];
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -18,7 +16,7 @@ function incidentResponse(int $code, array $data): void
     exit;
 }
 
-// Accept POST requests only.
+// Accept POST requests only
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
 
@@ -28,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
 }
 
-// Validate incident submission CSRF token.
+// CSRF validation
 $submittedToken = $_POST['csrf_token'] ?? '';
 $sessionToken = $_SESSION['incident_csrf_token'] ?? '';
 
@@ -40,30 +38,20 @@ if (
 ) {
     incidentResponse(403, [
         'success' => false,
-        'message' =>
-            'Invalid incident security token. Please refresh the page.'
+        'message' => 'Invalid incident security token. Please refresh the page.'
     ]);
 }
 
-// Read submitted incident details.
+// Get incident details
 $category = trim((string) ($_POST['category'] ?? ''));
 $title = trim((string) ($_POST['title'] ?? ''));
 $description = trim((string) ($_POST['description'] ?? ''));
-$locationAddress = trim(
-    (string) ($_POST['location_address'] ?? '')
-);
+$locationAddress = trim((string) ($_POST['location_address'] ?? ''));
 
-$latitude = filter_var(
-    $_POST['latitude'] ?? null,
-    FILTER_VALIDATE_FLOAT
-);
+$latitude = filter_var($_POST['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+$longitude = filter_var($_POST['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
 
-$longitude = filter_var(
-    $_POST['longitude'] ?? null,
-    FILTER_VALIDATE_FLOAT
-);
-
-// Categories allowed by the reporting form.
+// Allowed incident categories
 $allowedCategories = [
     'Road and Infrastructure',
     'Street Lighting',
@@ -73,7 +61,7 @@ $allowedCategories = [
     'Other'
 ];
 
-// Validate required text fields.
+// Validate incident details
 if (
     !in_array($category, $allowedCategories, true) ||
     $title === '' ||
@@ -88,7 +76,7 @@ if (
     ]);
 }
 
-// Validate map coordinates.
+// Validate map coordinates
 if (
     $latitude === false ||
     $longitude === false ||
@@ -103,7 +91,7 @@ if (
     ]);
 }
 
-// Validate optional incident photo.
+// Validate optional photo
 $validatedPhoto = null;
 
 if (isset($_FILES['photo'])) {
@@ -119,7 +107,7 @@ if (isset($_FILES['photo'])) {
             ]);
         }
 
-        // Maximum photo size: 5 MB.
+        // Maximum photo size is 5 MB
         if (
             $photo['size'] <= 0 ||
             $photo['size'] > 5 * 1024 * 1024
@@ -137,9 +125,7 @@ if (isset($_FILES['photo'])) {
             ]);
         }
 
-        // Detect actual MIME type.
         $finfo = new finfo(FILEINFO_MIME_TYPE);
-
         $mimeType = $finfo->file($photo['tmp_name']);
 
         $allowedMimeTypes = [
@@ -151,12 +137,10 @@ if (isset($_FILES['photo'])) {
         if (!isset($allowedMimeTypes[$mimeType])) {
             incidentResponse(422, [
                 'success' => false,
-                'message' =>
-                    'Only JPEG, PNG, and WebP images are allowed.'
+                'message' => 'Only JPEG, PNG, and WebP images are allowed.'
             ]);
         }
 
-        // Verify image content.
         if (@getimagesize($photo['tmp_name']) === false) {
             incidentResponse(422, [
                 'success' => false,
@@ -171,7 +155,7 @@ if (isset($_FILES['photo'])) {
     }
 }
 
-// Prepare incident saving.
+// Prepare incident submission
 $inserted = false;
 $referenceNumber = '';
 $photoPath = null;
@@ -179,10 +163,9 @@ $savedPhotoFile = null;
 
 try {
 
-    // Start database transaction.
     $pdo->beginTransaction();
 
-    // Lock resident record during submission.
+    // Lock resident record
     $lockStmt = $pdo->prepare(
         'SELECT user_id
          FROM users
@@ -190,28 +173,21 @@ try {
          FOR UPDATE'
     );
 
-    $lockStmt->execute([
-        $resident['user_id']
-    ]);
+    $lockStmt->execute([$residentId]);
 
     if (!$lockStmt->fetchColumn()) {
-        throw new RuntimeException(
-            'Resident account not found.'
-        );
+        throw new RuntimeException('Resident account not found.');
     }
 
-    // Preserve the existing 5 reports/hour limit.
+    // Limit submissions to 5 reports per hour
     $limitStmt = $pdo->prepare(
         'SELECT COUNT(*)
          FROM incidents
          WHERE resident_id = ?
-           AND created_at >
-               DATE_SUB(NOW(), INTERVAL 60 MINUTE)'
+         AND created_at > DATE_SUB(NOW(), INTERVAL 60 MINUTE)'
     );
 
-    $limitStmt->execute([
-        $resident['user_id']
-    ]);
+    $limitStmt->execute([$residentId]);
 
     $recentReports = (int) $limitStmt->fetchColumn();
 
@@ -223,53 +199,36 @@ try {
 
         incidentResponse(429, [
             'success' => false,
-            'message' =>
-                'You have reached the limit of 5 incident reports per hour. Please try again later.'
+            'message' => 'You have reached the limit of 5 incident reports per hour. Please try again later.'
         ]);
     }
 
-    // Save validated photo if provided.
+    // Save uploaded photo
     if ($validatedPhoto !== null) {
 
-        $uploadDirectory =
-            __DIR__ . '/../uploads/incidents/';
+        $uploadDirectory = __DIR__ . '/../uploads/incidents/';
 
         if (!is_dir($uploadDirectory)) {
-            throw new RuntimeException(
-                'Incident upload directory does not exist.'
-            );
+            throw new RuntimeException('Incident upload directory does not exist.');
         }
 
-        // Generate a random filename.
-        $fileName =
-            bin2hex(random_bytes(16)) .
-            '.' .
-            $validatedPhoto['extension'];
-
-        $savedPhotoFile =
-            $uploadDirectory . $fileName;
+        $fileName = bin2hex(random_bytes(16)) . '.' . $validatedPhoto['extension'];
+        $savedPhotoFile = $uploadDirectory . $fileName;
 
         if (!move_uploaded_file(
             $validatedPhoto['tmp_name'],
             $savedPhotoFile
         )) {
-            throw new RuntimeException(
-                'Unable to save uploaded photo.'
-            );
+            throw new RuntimeException('Unable to save uploaded photo.');
         }
 
-        $photoPath =
-            'uploads/incidents/' . $fileName;
+        $photoPath = 'uploads/incidents/' . $fileName;
     }
 
-    // Generate a unique incident reference number.
+    // Generate reference number and save incident
     for ($attempt = 0; $attempt < 3; $attempt++) {
 
-        $referenceNumber =
-            'INC-' .
-            date('Ymd') .
-            '-' .
-            strtoupper(bin2hex(random_bytes(8)));
+        $referenceNumber = 'INC-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(8)));
 
         try {
 
@@ -289,7 +248,7 @@ try {
 
             $stmt->execute([
                 $referenceNumber,
-                $resident['user_id'],
+                $residentId,
                 $category,
                 $title,
                 $description,
@@ -304,7 +263,7 @@ try {
 
         } catch (PDOException $e) {
 
-            // Retry only for duplicate reference numbers.
+            // Retry if the reference number already exists
             $isDuplicateReference =
                 $e->getCode() === '23000' &&
                 isset($e->errorInfo[1]) &&
@@ -321,22 +280,18 @@ try {
     }
 
     if (!$inserted) {
-        throw new RuntimeException(
-            'Unable to generate a unique reference number.'
-        );
+        throw new RuntimeException('Unable to generate a unique reference number.');
     }
 
-    // Commit incident before sending notification.
     $pdo->commit();
 
 } catch (Throwable $e) {
 
-    // Roll back database changes if needed.
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
 
-    // Remove uploaded photo if saving failed.
+    // Remove photo if incident saving failed
     if (
         $savedPhotoFile !== null &&
         is_file($savedPhotoFile)
@@ -344,22 +299,15 @@ try {
         unlink($savedPhotoFile);
     }
 
-    error_log(
-        'Incident submission failed: ' .
-        $e->getMessage()
-    );
+    error_log('Incident submission failed: ' . $e->getMessage());
 
     incidentResponse(500, [
         'success' => false,
-        'message' =>
-            'Unable to save the incident report.'
+        'message' => 'Unable to save the incident report.'
     ]);
 }
 
-// The incident is now saved successfully.
-// Send confirmation email after commit.
-
-// Assumes users.email stores registered email.
+// Send confirmation email
 try {
 
     $emailStmt = $pdo->prepare(
@@ -369,17 +317,11 @@ try {
          LIMIT 1'
     );
 
-    $emailStmt->execute([
-        $resident['user_id']
-    ]);
+    $emailStmt->execute([$residentId]);
 
-    $recipient = (string) (
-        $emailStmt->fetchColumn() ?: ''
-    );
+    $recipient = (string) ($emailStmt->fetchColumn() ?: '');
 
-    $subject =
-        'Incident Report Received - ' .
-        $referenceNumber;
+    $subject = 'Incident Report Received - ' . $referenceNumber;
 
     $body =
         "Barangay Chrysanthemum Portal\n\n" .
@@ -390,11 +332,7 @@ try {
         "Please log in to the portal to track your report.\n\n" .
         "This is an automated notification. Do not reply.";
 
-    sendPortalEmail(
-        $recipient,
-        $subject,
-        $body
-    );
+    sendPortalEmail($recipient, $subject, $body);
 
 } catch (Throwable $e) {
 
@@ -410,7 +348,6 @@ try {
 
 incidentResponse(200, [
     'success' => true,
-    'message' =>
-        'Incident report submitted successfully.',
+    'message' => 'Incident report submitted successfully.',
     'reference_number' => $referenceNumber
 ]);

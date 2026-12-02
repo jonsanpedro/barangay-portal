@@ -411,6 +411,113 @@ foreach ($announcements as $item) {
             }
 
         }
+        
+        /* Delete confirmation modal */
+
+            #delete-modal {
+                width: 420px;
+                max-width: 90%;
+                padding: 28px;
+                border: none;
+                border-radius: 12px;
+                box-sizing: border-box;
+                text-align: center;
+                background: white;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            }
+
+            #delete-modal::backdrop {
+                background: rgba(0, 0, 0, 0.45);
+            }
+
+            #delete-modal h2 {
+                color: #27358B;
+                font-size: 22px;
+                margin: 15px 0;
+            }
+
+            #delete-modal p {
+                color: #64748B;
+                font-size: 14px;
+                line-height: 1.6;
+            }
+
+            .delete-modal-icon {
+                width: 55px;
+                height: 55px;
+                margin: auto;
+                border-radius: 50%;
+                background: #FEE2E2;
+                color: #B91C1C;
+                font-size: 28px;
+                line-height: 55px;
+                font-weight: bold;
+            }
+
+            #delete-announcement-title {
+                display: block;
+                color: #27358B;
+                margin: 12px 0;
+                overflow-wrap: anywhere;
+            }
+
+            .delete-modal-actions {
+                display: flex;
+                gap: 12px;
+                margin-top: 25px;
+            }
+
+            .delete-modal-actions button {
+                flex: 1;
+                padding: 12px;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+
+            #cancel-delete {
+                background: white;
+                color: #475569;
+                border: 1px solid #CBD5E1;
+            }
+
+            #cancel-delete:hover {
+                background: #F1F5F9;
+            }
+
+            #confirm-delete {
+                background: #B91C1C;
+                color: white;
+                border: none;
+            }
+
+            #confirm-delete:hover {
+                background: #991B1B;
+            }
+
+            #confirm-delete:disabled,
+            #cancel-delete:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
+            #delete-message {
+                color: #B91C1C !important;
+            }
+
+            /* Success notification */
+
+            .announcement-success {
+                background-color: #ECFDF5;
+                color: #166534;
+                border: 1px solid #BBF7D0;
+                border-left: 4px solid #16A34A;
+                border-radius: 8px;
+                padding: 15px 20px;
+                margin-bottom: 20px;
+                font-size: 14px;
+            }
 
     </style>
 
@@ -440,7 +547,21 @@ foreach ($announcements as $item) {
                 Barangay Administrator
             </div>
 
-        </header>
+                </header>
+
+        <?php if (($_GET["success"] ?? "") === "created"): ?>
+
+            <div class="announcement-success" role="status">
+                Announcement created successfully!
+            </div>
+
+        <?php elseif (($_GET["success"] ?? "") === "updated"): ?>
+
+            <div class="announcement-success" role="status">
+                Announcement updated successfully!
+            </div>
+
+        <?php endif; ?>
 
         <!-- ANNOUNCEMENTS PANEL -->
         <section class="announcements-panel">
@@ -592,6 +713,38 @@ foreach ($announcements as $item) {
 
 </div>
 
+<!-- Delete confirmation modal -->
+
+<dialog id="delete-modal"
+        aria-labelledby="delete-modal-heading">
+
+    <div class="delete-modal-icon" aria-hidden="true">!</div>
+
+    <h2 id="delete-modal-heading">Delete Announcement?</h2>
+
+    <p>Are you sure you want to permanently delete</p>
+
+    <strong id="delete-announcement-title"></strong>
+
+    <p>This action cannot be undone.</p>
+
+    <p id="delete-message" role="alert"></p>
+
+    <div class="delete-modal-actions">
+
+        <button type="button" id="cancel-delete" autofocus>
+            Cancel
+        </button>
+
+        <button type="button" id="confirm-delete">
+            Delete Announcement
+        </button>
+
+    </div>
+
+</dialog>
+
+
 <!-- ADMIN LOGOUT -->
 <script>
 "use strict";
@@ -637,100 +790,109 @@ if (logoutForm) {
 </script>
 
 <!-- DELETE ANNOUNCEMENT -->
+<!-- Delete announcement -->
 <script>
 "use strict";
 
-const deleteButtons = document.querySelectorAll(
-    ".delete-announcement-btn"
-);
+const deleteModal = document.getElementById("delete-modal");
+const deleteTitle = document.getElementById("delete-announcement-title");
+const deleteMessage = document.getElementById("delete-message");
 
-deleteButtons.forEach(function(button) {
+const cancelDelete = document.getElementById("cancel-delete");
+const confirmDelete = document.getElementById("confirm-delete");
 
-    button.addEventListener(
-        "click",
-        async function() {
+const deleteButtons = document.querySelectorAll(".delete-announcement-btn");
 
-            const announcementId =
-                this.dataset.announcementId;
+let selectedId = null;
 
-            const announcementTitle =
-                this.dataset.announcementTitle;
+// Open confirmation modal
+deleteButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+        selectedId = this.dataset.announcementId;
 
-            const confirmed = confirm(
-                'Are you sure you want to permanently delete "' +
-                announcementTitle +
-                '"?\n\nThis action cannot be undone.'
-            );
+        deleteTitle.textContent = this.dataset.announcementTitle;
+        deleteMessage.textContent = "";
 
-            if (!confirmed) {
-                return;
-            }
-
-            const csrfMeta = document.querySelector(
-                'meta[name="csrf-token"]'
-            );
-
-            if (!csrfMeta) {
-                alert(
-                    "Security token is missing. Please refresh the page."
-                );
-                return;
-            }
-
-            const csrfToken = csrfMeta.content;
-
-            const formData = new FormData();
-
-            formData.append(
-                "announcement_id",
-                announcementId
-            );
-
-            formData.append(
-                "csrf_token",
-                csrfToken
-            );
-
-            this.disabled = true;
-            this.textContent = "Deleting...";
-
-            try {
-
-                const response = await fetch(
-                    "api/delete_announcement.php",
-                    {
-                        method: "POST",
-                        body: formData,
-                        credentials: "same-origin"
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(
-                        data.message ||
-                        "Unable to delete announcement."
-                    );
-                }
-
-                alert(
-                    "Announcement deleted successfully!"
-                );
-
-                window.location.reload();
-
-            } catch (error) {
-
-                alert(error.message);
-
-                this.disabled = false;
-                this.textContent = "Delete Announcement";
-
-            }
-        }
-    );
+        deleteModal.showModal();
+    });
 });
+
+// Cancel deletion
+cancelDelete.addEventListener("click", function () {
+    deleteModal.close();
+});
+
+deleteModal.addEventListener("cancel", function (event) {
+    if (confirmDelete.disabled) {
+        event.preventDefault();
+    }
+});
+
+// Confirm deletion
+confirmDelete.addEventListener("click", async function () {
+    if (!selectedId) {
+        return;
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+
+    if (!csrfMeta) {
+        deleteMessage.textContent =
+            "Security token is missing. Please refresh the page.";
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("announcement_id", selectedId);
+    formData.append("csrf_token", csrfMeta.content);
+
+    confirmDelete.disabled = true;
+    cancelDelete.disabled = true;
+    confirmDelete.textContent = "Deleting...";
+    deleteMessage.textContent = "";
+
+    try {
+        const response = await fetch("api/delete_announcement.php", {
+            method: "POST",
+            body: formData,
+            credentials: "same-origin"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Unable to delete announcement."
+            );
+        }
+
+        window.location.reload();
+
+    } catch (error) {
+        deleteMessage.textContent = error.message;
+
+        confirmDelete.disabled = false;
+        cancelDelete.disabled = false;
+        confirmDelete.textContent = "Delete Announcement";
+    }
+});
+</script>
+
+<script>
+const successMessage = document.querySelector(".announcement-success");
+
+if (successMessage) {
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete("success");
+
+    window.history.replaceState(null, "", url);
+
+    setTimeout(function () {
+        successMessage.remove();
+    }, 4000);
+}
 </script>
 
 </body>

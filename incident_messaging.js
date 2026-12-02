@@ -1,5 +1,4 @@
-
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", function () {
 
     const container = document.getElementById("live-messages");
     const indicator = document.getElementById("new-message-indicator");
@@ -12,8 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let initialized = false;
     let loading = false;
 
-    const POLL_INTERVAL = 5000;
-
+    // Create message
     function createMessage(message) {
 
         const card = document.createElement("article");
@@ -21,23 +19,24 @@ document.addEventListener("DOMContentLoaded", () => {
         card.className = "chat-message " +
             (message.is_mine ? "chat-mine" : "chat-other");
 
+        const header = document.createElement("div");
+        header.className = "chat-message-header";
+
         const author = document.createElement("strong");
         author.textContent = message.author;
 
         const time = document.createElement("small");
         time.textContent = message.created_at;
 
-        const header = document.createElement("div");
-        header.className = "chat-message-header";
-
         header.append(author, time);
 
         const body = document.createElement("p");
-        body.textContent = message.comment_text;
         body.className = "chat-message-text";
+        body.textContent = message.comment_text;
 
         card.append(header, body);
 
+        // Display evidence photo
         if (message.evidence_path) {
 
             const img = document.createElement("img");
@@ -53,6 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return card;
     }
 
+    // Load messages from the database through the API
     async function loadMessages() {
 
         if (loading || document.hidden) return;
@@ -60,6 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
         loading = true;
 
         try {
+
             const response = await fetch(
                 "api/get_incident_messages.php?incident_id=" +
                 encodeURIComponent(incidentId),
@@ -75,29 +76,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const data = await response.json();
 
-            if (!data.success) {
+            if (!data.success || !Array.isArray(data.messages)) {
                 throw new Error("Message request failed.");
             }
 
             const messages = data.messages;
+            let latestId = 0;
+            let newCount = 0;
 
-            const latestId = messages.length
-                ? messages[messages.length - 1].comment_id
-                : 0;
+            for (const message of messages) {
 
-            if (initialized && latestId > lastMessageId) {
+                const messageId = Number(message.comment_id);
 
-                const newMessages = messages.filter(
-                    message =>
-                        message.comment_id > lastMessageId &&
-                        !message.is_mine
-                );
-
-                if (newMessages.length > 0 && indicator) {
-                    indicator.hidden = false;
-                    indicator.textContent =
-                        newMessages.length + " new message(s)";
+                if (messageId > latestId) {
+                    latestId = messageId;
                 }
+
+                if (
+                    initialized &&
+                    messageId > lastMessageId &&
+                    !message.is_mine
+                ) {
+                    newCount++;
+                }
+            }
+
+            // Show new message notification
+            if (newCount > 0 && indicator) {
+                indicator.hidden = false;
+                indicator.textContent = newCount + " new message(s)";
             }
 
             container.replaceChildren();
@@ -113,9 +120,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 const fragment = document.createDocumentFragment();
 
-                messages.forEach(message => {
+                for (const message of messages) {
                     fragment.appendChild(createMessage(message));
-                });
+                }
 
                 container.appendChild(fragment);
             }
@@ -124,16 +131,22 @@ document.addEventListener("DOMContentLoaded", () => {
             initialized = true;
 
         } catch (error) {
+
             console.error("Messaging error:", error);
 
         } finally {
+
             loading = false;
         }
     }
 
+    // Hide notification when clicked
     if (indicator) {
-        indicator.addEventListener("click", () => {
+
+        indicator.addEventListener("click", function () {
+
             indicator.hidden = true;
+
             container.scrollIntoView({
                 behavior: "smooth",
                 block: "start"
@@ -141,11 +154,12 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Load messages every 5 seconds
     loadMessages();
+    setInterval(loadMessages, 5000);
 
-    setInterval(loadMessages, POLL_INTERVAL);
+    document.addEventListener("visibilitychange", function () {
 
-    document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
             loadMessages();
         }

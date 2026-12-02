@@ -1,8 +1,5 @@
 
-/* =========================================
-   BARANGAY CHRYSANTHEMUM
-   RESIDENT DASHBOARD
-========================================= */
+/* BARANGAY CHRYSANTHEMUM RESIDENT DASHBOARD*/
 
 :root {
     --rd-blue: #27358B;
@@ -258,7 +255,6 @@ body {
 .resident-primary-btn:hover {
     background: #FFD06C;
     color: var(--rd-blue-dark);
-    transform: translateY(-2px);
 }
 
 .resident-outline-btn {
@@ -268,9 +264,8 @@ body {
 }
 
 .resident-outline-btn:hover {
-    background: rgba(255,255,255,0.17);
+    background: rgba(255, 255, 255, 0.17);
     color: #FFFFFF;
-    transform: translateY(-2px);
 }
 
 /* DECORATION */
@@ -627,5 +622,27 @@ body {
     .resident-primary-btn,
     .resident-outline-btn {
         transition: none;
+    }
+}
+
+/* Keyboard accessibility */
+
+.resident-dashboard a:focus-visible {
+    outline: 3px solid var(--rd-blue);
+    outline-offset: 4px;
+}
+
+.resident-header a:focus-visible {
+    outline-color: var(--rd-yellow);
+}
+
+.resident-header h1 {
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .resident-action-card:hover,
+    .resident-action-card:hover .resident-card-link i {
+        transform: none;
     }
 }

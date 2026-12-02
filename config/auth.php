@@ -7,23 +7,29 @@ function requireRole(string $requiredRole): array
 {
     global $pdo;
 
-    if (!isset($_SESSION["user_id"])) {
+    // Check logged-in user
+    $userId = (int) ($_SESSION["user_id"] ?? 0);
+
+    if ($userId <= 0) {
         http_response_code(401);
         exit("Unauthorized. Please log in.");
     }
 
-/* AUTHENTICATED SESSION INACTIVITY TIMEOUT */
+    // Check session inactivity
+    $inactivityLimit = 30 * 60;
+    $currentTime = time();
+    $lastActivity = $_SESSION["last_activity"] ?? null;
 
-$inactivityLimit = 30 * 60; // 30 minutes
-$currentTime = time();
+    if (
+        !is_int($lastActivity) ||
+        ($currentTime - $lastActivity) >= $inactivityLimit
+    ) {
 
-if (isset($_SESSION["last_activity"])) {
-    $inactiveSeconds = $currentTime - $_SESSION["last_activity"];
-
-    if ($inactiveSeconds >= $inactivityLimit) {
         $_SESSION = [];
 
+        // Remove session cookie
         if (ini_get("session.use_cookies")) {
+
             $params = session_get_cookie_params();
 
             setcookie(session_name(), "", [
@@ -32,7 +38,7 @@ if (isset($_SESSION["last_activity"])) {
                 "domain" => $params["domain"],
                 "secure" => $params["secure"],
                 "httponly" => $params["httponly"],
-                "samesite" => $params["samesite"]
+                "samesite" => $params["samesite"] ?? "Lax"
             ]);
         }
 
@@ -41,26 +47,37 @@ if (isset($_SESSION["last_activity"])) {
         http_response_code(401);
         exit("Session expired due to inactivity. Please log in again.");
     }
-}
 
-$_SESSION["last_activity"] = $currentTime;
+    try {
 
+        // Check active user account
+        $stmt = $pdo->prepare(
+            "SELECT user_id, first_name, last_name, email, role
+             FROM users
+             WHERE user_id = ?
+             AND account_status = 'active'
+             LIMIT 1"
+        );
 
-    $stmt = $pdo->prepare(
-        "SELECT user_id, first_name, last_name, email, role
-         FROM users
-         WHERE user_id = ?
-           AND account_status = 'active'
-         LIMIT 1"
-    );
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $stmt->execute([$_SESSION["user_id"]]);
-    $user = $stmt->fetch();
+        // Check required role
+        if (!$user || $user["role"] !== $requiredRole) {
+            http_response_code(403);
+            exit("Access denied.");
+        }
 
-    if (!$user || $user["role"] !== $requiredRole) {
-        http_response_code(403);
-        exit("Access denied.");
+        // Update last activity
+        $_SESSION["last_activity"] = $currentTime;
+
+        return $user;
+
+    } catch (PDOException $e) {
+
+        error_log("Authentication error: " . $e->getMessage());
+
+        http_response_code(500);
+        exit("Unable to verify account.");
     }
-
-    return $user;
 }

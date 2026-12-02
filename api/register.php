@@ -1,21 +1,25 @@
-
 <?php
-header("Content-Type: application/json; charset=utf-8");
 
-function respond($status, $message) {
+header("Content-Type: application/json; charset=utf-8");
+header("Cache-Control: no-store");
+
+function respond($status, $message)
+{
     http_response_code($status);
     echo json_encode(["message" => $message]);
     exit;
 }
 
+// Accept POST requests only
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    header("Allow: POST");
     respond(405, "Method not allowed.");
 }
 
 require_once __DIR__ . "/../config/session.php";
 require_once __DIR__ . "/../config/database.php";
 
-// Verify registration CSRF token.
+// CSRF validation
 $submittedToken = $_POST["csrf_token"] ?? "";
 $sessionToken = $_SESSION["registration_csrf_token"] ?? "";
 
@@ -28,19 +32,16 @@ if (
     respond(403, "Invalid security token. Please refresh the page.");
 }
 
-
-/*BASIC REGISTRATION RATE LIMITING*/
-
+// Registration rate limit
 $maxAttempts = 5;
-$timeWindow = 15 * 60; // 15 minutes
+$timeWindow = 15 * 60;
 $currentTime = time();
 
-// Create the attempt history if it does not exist.
 if (!isset($_SESSION["registration_attempts"])) {
     $_SESSION["registration_attempts"] = [];
 }
 
-// Remove attempts older than 15 minutes.
+// Remove expired attempts
 $_SESSION["registration_attempts"] = array_values(
     array_filter(
         $_SESSION["registration_attempts"],
@@ -50,40 +51,55 @@ $_SESSION["registration_attempts"] = array_values(
     )
 );
 
-// Block requests that exceed the limit.
 if (count($_SESSION["registration_attempts"]) >= $maxAttempts) {
-    http_response_code(429);
     header("Retry-After: 900");
-
-    echo json_encode([
-        "message" => "Too many registration attempts. Please try again later."
-    ]);
-    exit;
+    respond(429, "Too many registration attempts. Please try again later.");
 }
 
-// Record this registration attempt.
 $_SESSION["registration_attempts"][] = $currentTime;
 
-
-$firstName = trim($_POST["first_name"] ?? "");
-$lastName = trim($_POST["last_name"] ?? "");
-$email = strtolower(trim($_POST["email"] ?? ""));
-$contact = trim($_POST["contact_number"] ?? "");
-$address = trim($_POST["address"] ?? "");
+// Get registration inputs
+$firstName = $_POST["first_name"] ?? "";
+$lastName = $_POST["last_name"] ?? "";
+$email = $_POST["email"] ?? "";
+$contact = $_POST["contact_number"] ?? "";
+$address = $_POST["address"] ?? "";
 $password = $_POST["password"] ?? "";
 $confirmPassword = $_POST["confirm_password"] ?? "";
 
+// Validate input types
+if (
+    !is_string($firstName) ||
+    !is_string($lastName) ||
+    !is_string($email) ||
+    !is_string($contact) ||
+    !is_string($address) ||
+    !is_string($password) ||
+    !is_string($confirmPassword)
+) {
+    respond(422, "Invalid registration input.");
+}
+
+$firstName = trim($firstName);
+$lastName = trim($lastName);
+$email = strtolower(trim($email));
+$contact = trim($contact);
+$address = trim($address);
+
+// Check required fields
 if (
     $firstName === "" ||
     $lastName === "" ||
     $email === "" ||
     $contact === "" ||
     $address === "" ||
-    $password === ""
+    $password === "" ||
+    $confirmPassword === ""
 ) {
     respond(422, "Please complete all required fields.");
 }
 
+// Validate names
 if (
     mb_strlen($firstName, "UTF-8") > 100 ||
     mb_strlen($lastName, "UTF-8") > 100
@@ -91,33 +107,43 @@ if (
     respond(422, "First name and last name must not exceed 100 characters.");
 }
 
-if (mb_strlen($email, "UTF-8") > 255) {
-    respond(422, "Email address must not exceed 255 characters.");
+// Validate email
+if (
+    strlen($email) > 254 ||
+    !filter_var($email, FILTER_VALIDATE_EMAIL)
+) {
+    respond(422, "Invalid email address.");
 }
 
+// Validate address
 if (mb_strlen($address, "UTF-8") > 255) {
     respond(422, "Address must not exceed 255 characters.");
 }
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    respond(422, "Invalid email address.");
-}
-
-if (!preg_match("/^09[0-9]{9}$/", $contact)) {
+// Validate mobile number
+if (!preg_match("/^09[0-9]{9}$/D", $contact)) {
     respond(422, "Enter a valid 11-digit mobile number.");
 }
 
+// Validate password
 if (strlen($password) < 8) {
     respond(422, "Password must have at least 8 characters.");
+}
+
+if (strlen($password) > 72 || strpos($password, "\0") !== false) {
+    respond(422, "Password is too long or contains invalid characters.");
 }
 
 if ($password !== $confirmPassword) {
     respond(422, "Passwords do not match.");
 }
 
-$passwordHash = password_hash($password, PASSWORD_DEFAULT);
-
 try {
+
+    // Hash password
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+    // Create resident account
     $stmt = $pdo->prepare(
         "INSERT INTO users
          (first_name, last_name, email, contact_number,
@@ -144,7 +170,13 @@ try {
         respond(409, "An account with this email or username may already exist.");
     }
 
-    error_log($e->getMessage());
+    error_log("Registration error: " . $e->getMessage());
+
+    respond(500, "Registration failed. Please try again.");
+
+} catch (Throwable $e) {
+
+    error_log("Registration error: " . $e->getMessage());
 
     respond(500, "Registration failed. Please try again.");
 }

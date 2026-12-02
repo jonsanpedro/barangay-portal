@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", function () {
 
     const latitudeInput = document.getElementById("latitude");
@@ -9,26 +8,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const message = document.getElementById("form-message");
     const submitButton = document.getElementById("submit-button");
 
-    const myLocationButton = document.getElementById(
-        "my-location-button"
-    );
+    const myLocationButton = document.getElementById("my-location-button");
+    const searchButton = document.getElementById("search-location-button");
+    const locationStatus = document.getElementById("location-status");
+    const suggestions = document.getElementById("address-suggestions");
 
-    const searchButton = document.getElementById(
-        "search-location-button"
-    );
-
-    const locationStatus = document.getElementById(
-        "location-status"
-    );
-
-    const suggestions = document.getElementById(
-        "address-suggestions"
-    );
-
-    const map = L.map("incident-map").setView(
-        [14.8, 121.0],
-        13
-    );
+    // Initialize map
+    const map = L.map("incident-map").setView([14.8, 121.0], 13);
 
     L.tileLayer(
         "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -42,8 +28,6 @@ document.addEventListener("DOMContentLoaded", function () {
     let submissionSuccessful = false;
     let isSubmitting = false;
     let isSearching = false;
-
-    // Keep track of changes while an address search is running.
     let addressVersion = 0;
     let lastSearchTime = 0;
 
@@ -57,6 +41,7 @@ document.addEventListener("DOMContentLoaded", function () {
         suggestions.hidden = true;
     }
 
+    // Set incident location
     function setMarker(latitude, longitude, zoom = 17) {
 
         if (submissionSuccessful || isSubmitting) {
@@ -102,6 +87,7 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
         } else {
+
             incidentMarker.setLatLng([lat, lng]);
         }
 
@@ -111,7 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
         map.setView([lat, lng], zoom);
     }
 
-    // Select a location directly from the map.
+    // Select location manually
     map.on("click", function (event) {
 
         if (submissionSuccessful || isSubmitting) {
@@ -130,7 +116,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
     });
 
-    // Detect the resident's current device location.
+    // Get current location
     myLocationButton.addEventListener("click", function () {
 
         if (submissionSuccessful || isSubmitting) {
@@ -149,18 +135,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
         myLocationButton.disabled = true;
 
-        setLocationStatus(
-            "Requesting location permission..."
-        );
+        setLocationStatus("Requesting location permission...");
 
         navigator.geolocation.getCurrentPosition(
+
             function (position) {
+
+                if (submissionSuccessful) return;
 
                 myLocationButton.disabled = false;
 
-                if (submissionSuccessful || isSubmitting) {
-                    return;
-                }
+                if (isSubmitting) return;
 
                 setMarker(
                     position.coords.latitude,
@@ -178,15 +163,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
             function (error) {
 
+                if (submissionSuccessful) return;
+
                 myLocationButton.disabled = false;
 
                 let text = "Unable to detect your location.";
 
                 if (error.code === 1) {
+
                     text = "Location permission denied. Allow location access in your browser.";
+
                 } else if (error.code === 2) {
+
                     text = "Location is unavailable. Please select the location manually.";
+
                 } else if (error.code === 3) {
+
                     text = "Location request timed out. Please try again.";
                 }
 
@@ -201,7 +193,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
     });
 
-    // Search for an address using Nominatim.
+    // Search address
     async function searchAddress() {
 
         if (
@@ -226,11 +218,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const now = Date.now();
 
-        // Avoid repeated searches too quickly.
         if (now - lastSearchTime < 1200) {
+
             setLocationStatus(
                 "Please wait a moment before searching again."
             );
+
             return;
         }
 
@@ -270,10 +263,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const results = await response.json();
 
-            // Ignore results for an address that has changed.
             if (
                 currentVersion !== addressVersion ||
-                submissionSuccessful
+                submissionSuccessful ||
+                isSubmitting
             ) {
                 return;
             }
@@ -288,13 +281,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
+            // Display matching addresses
             results.forEach(function (place) {
 
                 const button = document.createElement("button");
 
                 button.type = "button";
                 button.className = "address-suggestion";
-
                 button.textContent = place.display_name;
 
                 button.addEventListener("click", function () {
@@ -304,14 +297,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
 
                     addressInput.value = place.display_name;
-
                     addressVersion++;
 
-                    setMarker(
-                        place.lat,
-                        place.lon,
-                        17
-                    );
+                    setMarker(place.lat, place.lon, 17);
 
                     hideSuggestions();
 
@@ -334,15 +322,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
             console.error("Address search error:", error);
 
-            setLocationStatus(
-                "Address search is temporarily unavailable. You can still place a pin manually.",
-                "#B91C1C"
-            );
+            if (
+                currentVersion === addressVersion &&
+                !submissionSuccessful &&
+                !isSubmitting
+            ) {
+                setLocationStatus(
+                    "Address search is temporarily unavailable. You can still place a pin manually.",
+                    "#B91C1C"
+                );
+            }
 
         } finally {
 
             isSearching = false;
-            searchButton.disabled = false;
+
+            if (!submissionSuccessful) {
+                searchButton.disabled = false;
+            }
         }
     }
 
@@ -351,25 +348,26 @@ document.addEventListener("DOMContentLoaded", function () {
     addressInput.addEventListener("keydown", function (event) {
 
         if (event.key === "Enter") {
+
             event.preventDefault();
             searchAddress();
         }
     });
 
+    // Reset location when address changes
     addressInput.addEventListener("input", function () {
 
         addressVersion++;
 
         hideSuggestions();
 
-        // An edited address may no longer match the old pin.
-        // Clear the previous coordinates until the user selects again.
         if (!submissionSuccessful && !isSubmitting) {
 
             latitudeInput.value = "";
             longitudeInput.value = "";
 
             if (incidentMarker !== null) {
+
                 map.removeLayer(incidentMarker);
                 incidentMarker = null;
             }
@@ -380,7 +378,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
-    // Handle incident submission.
+    // Submit incident report
     form.addEventListener("submit", async function (event) {
 
         event.preventDefault();
@@ -429,9 +427,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const result = await response.json();
 
-            console.log("HTTP Status:", response.status);
-            console.log("Server Response:", result);
-
             if (response.ok && result.success) {
 
                 submissionSuccessful = true;
@@ -453,6 +448,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 form.querySelectorAll(
                     "input, select, textarea"
                 ).forEach(function (field) {
+
                     field.disabled = true;
                 });
 
@@ -488,5 +484,4 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
     });
-
 });

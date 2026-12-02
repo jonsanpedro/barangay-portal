@@ -549,9 +549,7 @@ document.getElementById("edit-announcement-form")
                 );
             }
 
-            alert("Announcement updated successfully!");
-
-            window.location.href = "admin_announcements.php";
+            window.location.href = "admin_announcements.php?success=updated";
 
         } catch (error) {
 

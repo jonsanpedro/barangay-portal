@@ -2,7 +2,6 @@
 "use strict";
 
 document.addEventListener("DOMContentLoaded", function () {
-
     const loginForm = document.getElementById("login-form");
     const loginButton = document.getElementById("login-button");
     const loginMessage = document.getElementById("login-message");
@@ -13,7 +12,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     loginForm.addEventListener("submit", async function (event) {
-
         event.preventDefault();
 
         loginButton.disabled = true;
@@ -21,7 +19,6 @@ document.addEventListener("DOMContentLoaded", function () {
         loginMessage.textContent = "";
 
         try {
-
             const response = await fetch("api/login.php", {
                 method: "POST",
                 credentials: "same-origin",
@@ -48,19 +45,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Your account does not have resident access.";
 
         } catch (error) {
-
             console.error("Login error:", error);
 
             loginMessage.textContent =
                 "Unable to connect to the server. Please try again.";
 
         } finally {
-
             loginButton.disabled = false;
             loginButton.textContent = "Login";
-
         }
-
     });
-
 });

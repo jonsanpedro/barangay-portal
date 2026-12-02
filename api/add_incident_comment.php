@@ -1,14 +1,15 @@
-
 <?php
 
 require_once __DIR__ . "/../config/auth.php";
 
+// Accept POST requests only
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Allow: POST");
     http_response_code(405);
     exit("Method not allowed.");
 }
 
+// Check logged-in user
 $userId = (int) ($_SESSION["user_id"] ?? 0);
 
 if ($userId <= 0) {
@@ -19,7 +20,7 @@ if ($userId <= 0) {
 $userStmt = $pdo->prepare(
     "SELECT role FROM users
      WHERE user_id = ?
-       AND account_status = 'active'
+     AND account_status = 'active'
      LIMIT 1"
 );
 
@@ -33,19 +34,21 @@ if (!in_array($userRole, ["resident", "admin"], true)) {
 
 $user = requireRole($userRole);
 
-$token = (string) ($_POST["csrf_token"] ?? "");
+// CSRF validation
+$token = $_POST["csrf_token"] ?? "";
+$sessionToken = $_SESSION["incident_comment_csrf_token"] ?? "";
 
 if (
-    empty($_SESSION["incident_comment_csrf_token"]) ||
-    !hash_equals(
-        $_SESSION["incident_comment_csrf_token"],
-        $token
-    )
+    !is_string($token) ||
+    !is_string($sessionToken) ||
+    $sessionToken === "" ||
+    !hash_equals($sessionToken, $token)
 ) {
     http_response_code(403);
     exit("Invalid security token.");
 }
 
+// Validate incident ID
 $incidentId = filter_var(
     $_POST["incident_id"] ?? null,
     FILTER_VALIDATE_INT,
@@ -57,26 +60,36 @@ if (!$incidentId) {
     exit("Invalid incident ID.");
 }
 
-$comment = trim((string) ($_POST["comment_text"] ?? ""));
+// Validate comment
+$comment = $_POST["comment_text"] ?? "";
+
+if (!is_string($comment)) {
+    http_response_code(400);
+    exit("Invalid comment.");
+}
+
+$comment = trim($comment);
 
 if ($comment === "" || mb_strlen($comment) > 2000) {
     http_response_code(400);
     exit("Comment must contain 1 to 2000 characters.");
 }
 
-// Residents may comment only on their own reports.
-// Administrators may comment on any incident.
+// Check incident access
 if ($userRole === "resident") {
+
     $checkStmt = $pdo->prepare(
         "SELECT incident_id
          FROM incidents
          WHERE incident_id = ?
-           AND resident_id = ?
+         AND resident_id = ?
          LIMIT 1"
     );
 
     $checkStmt->execute([$incidentId, $userId]);
+
 } else {
+
     $checkStmt = $pdo->prepare(
         "SELECT incident_id
          FROM incidents
@@ -96,36 +109,36 @@ $evidencePath = null;
 $absolutePath = null;
 
 try {
+
+    // Validate optional evidence photo
     if (
         isset($_FILES["evidence"]) &&
         $_FILES["evidence"]["error"] !== UPLOAD_ERR_NO_FILE
     ) {
+
         $file = $_FILES["evidence"];
 
         if ($file["error"] !== UPLOAD_ERR_OK) {
-            throw new RuntimeException("Photo upload failed.");
+            throw new InvalidArgumentException("Photo upload failed.");
         }
 
-        if ($file["size"] > 3 * 1024 * 1024) {
-            throw new RuntimeException(
-                "Maximum photo size is 3 MB."
-            );
+        // Maximum photo size is 3 MB
+        if ($file["size"] <= 0 || $file["size"] > 3 * 1024 * 1024) {
+            throw new InvalidArgumentException("Maximum photo size is 3 MB.");
         }
 
         if (!is_uploaded_file($file["tmp_name"])) {
-            throw new RuntimeException("Invalid uploaded file.");
+            throw new InvalidArgumentException("Invalid uploaded file.");
         }
 
         $imageInfo = @getimagesize($file["tmp_name"]);
 
         if ($imageInfo === false) {
-            throw new RuntimeException(
-                "Please upload a valid image."
-            );
+            throw new InvalidArgumentException("Please upload a valid image.");
         }
 
-        $mime = (new finfo(FILEINFO_MIME_TYPE))
-            ->file($file["tmp_name"]);
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($file["tmp_name"]);
 
         $allowed = [
             "image/jpeg" => "jpg",
@@ -137,45 +150,32 @@ try {
             !isset($allowed[$mime]) ||
             $imageInfo["mime"] !== $mime
         ) {
-            throw new RuntimeException(
+            throw new InvalidArgumentException(
                 "Only JPG, PNG, and WebP images are allowed."
             );
         }
 
-        $directory =
-            __DIR__ . "/../uploads/incidents/";
+        // Save evidence photo
+        $directory = __DIR__ . "/../uploads/incidents/";
 
-        if (
-            !is_dir($directory) &&
-            !mkdir($directory, 0755, true)
-        ) {
-            throw new RuntimeException(
-                "Unable to prepare upload directory."
-            );
+        if (!is_dir($directory) && !mkdir($directory, 0755, true)) {
+            throw new RuntimeException("Unable to prepare upload directory.");
         }
 
-        $filename =
-            bin2hex(random_bytes(16)) .
-            "." . $allowed[$mime];
-
+        $filename = bin2hex(random_bytes(16)) . "." . $allowed[$mime];
         $absolutePath = $directory . $filename;
 
-        if (!move_uploaded_file(
-            $file["tmp_name"],
-            $absolutePath
-        )) {
-            throw new RuntimeException(
-                "Unable to save evidence photo."
-            );
+        if (!move_uploaded_file($file["tmp_name"], $absolutePath)) {
+            throw new RuntimeException("Unable to save evidence photo.");
         }
 
-        $evidencePath =
-            "uploads/incidents/" . $filename;
+        $evidencePath = "uploads/incidents/" . $filename;
     }
 
+    // Save comment
     $insertStmt = $pdo->prepare(
         "INSERT INTO incident_comments
-            (incident_id, user_id, comment_text, evidence_path)
+         (incident_id, user_id, comment_text, evidence_path)
          VALUES (?, ?, ?, ?)"
     );
 
@@ -186,40 +186,41 @@ try {
         $evidencePath
     ]);
 
+    // Return to incident details
     $destination = $userRole === "admin"
         ? "../admin_incident_details.php"
         : "../incident_details.php";
 
     header(
-        "Location: " .
-        $destination .
-        "?id=" . $incidentId . "#comments",
+        "Location: " . $destination . "?id=" . $incidentId . "#comments",
         true,
         303
     );
+
     exit;
 
 } catch (Throwable $e) {
 
+    // Remove uploaded photo if saving failed
     if ($absolutePath !== null && is_file($absolutePath)) {
         unlink($absolutePath);
     }
 
-    error_log(
-        "Incident comment error: " . $e->getMessage()
-    );
+    error_log("Incident comment error: " . $e->getMessage());
 
-    http_response_code(
-        $e instanceof RuntimeException ? 400 : 500
-    );
+    if ($e instanceof InvalidArgumentException) {
 
-    exit(
-        $e instanceof RuntimeException
-            ? htmlspecialchars(
+        http_response_code(400);
+
+        exit(
+            htmlspecialchars(
                 $e->getMessage(),
                 ENT_QUOTES,
                 "UTF-8"
             )
-            : "Unable to save comment."
-    );
+        );
+    }
+
+    http_response_code(500);
+    exit("Unable to save comment.");
 }

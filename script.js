@@ -1,12 +1,8 @@
 
-console.log("Barangay Portal JavaScript connected!");
-
 document.addEventListener("DOMContentLoaded", function () {
-
     const slideshowImage = document.querySelector(".hero-image img");
 
     if (!slideshowImage) {
-        console.warn("Homepage slideshow image not found.");
         return;
     }
 
@@ -14,17 +10,13 @@ document.addEventListener("DOMContentLoaded", function () {
     let currentIndex = 0;
     let slideshowTimer = null;
 
-    // Load active slideshow images from the database.
+    // Load slideshow images
     async function loadHomepageSlides() {
-
         try {
-            const response = await fetch(
-                "api/get_homepage_slides.php",
-                {
-                    method: "GET",
-                    cache: "no-store"
-                }
-            );
+            const response = await fetch("api/get_homepage_slides.php", {
+                method: "GET",
+                cache: "no-store"
+            });
 
             if (!response.ok) {
                 throw new Error("Unable to load slideshow.");
@@ -48,59 +40,42 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
 
             if (images.length === 0) {
-                console.warn("No active slideshow images found.");
                 return;
             }
-
-            // Show the first active image.
-            currentIndex = 0;
 
             slideshowImage.src = images[0].src;
             slideshowImage.alt = images[0].title;
 
-            console.log("Active slideshow images:", images);
-
-            // Only animate when there is more than one image.
             if (images.length > 1) {
                 startSlideshow();
             }
 
         } catch (error) {
-
-            console.error("Slideshow loading error:", error);
-
-            // Keep the original HTML image as fallback.
+            console.error("Slideshow error:", error);
         }
     }
 
-    // Start automatic slideshow.
+    // Change image every 5 seconds
     function startSlideshow() {
-
         if (slideshowTimer !== null) {
             clearInterval(slideshowTimer);
         }
 
         slideshowTimer = setInterval(function () {
-
             const nextIndex = (currentIndex + 1) % images.length;
             const nextImage = images[nextIndex];
-
-            // Preload the next image before transitioning.
             const preloader = new Image();
 
             preloader.onload = function () {
-
                 slideshowImage.classList.add("fade-out");
 
                 setTimeout(function () {
-
                     currentIndex = nextIndex;
 
                     slideshowImage.src = nextImage.src;
                     slideshowImage.alt = nextImage.title;
 
                     slideshowImage.classList.remove("fade-out");
-
                 }, 500);
             };
 
@@ -114,5 +89,4 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     loadHomepageSlides();
-
 });

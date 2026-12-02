@@ -69,6 +69,11 @@
 
     <!-- MAIN CONTENT -->
     <main>
+        
+        <div id="portal-message"
+            class="portal-message"
+            role="status"
+            aria-live="polite"></div>
 
         <!-- HERO SECTION -->
         <section class="hero" aria-labelledby="hero-title">
@@ -510,10 +515,12 @@
 
                         </div>
 
-                        <button
-                            type="submit"
-                            class="modal-submit"
-                        >
+                        <p  id="modal-login-message"
+                            class="modal-message"
+                            role="status"
+                            aria-live="polite"></p>
+
+                        <button type="submit" class="modal-submit">
                             Sign In to Resident Portal
                         </button>
 
@@ -776,10 +783,12 @@
                             Use at least 8 characters for your password.
                         </p>
 
-                        <button
-                            type="submit"
-                            class="modal-submit"
-                        >
+                        <p  id="modal-register-message"
+                            class="modal-message"
+                            role="status"
+                            aria-live="polite"></p>
+
+                        <button type="submit" class="modal-submit">
                             Create Resident Account
                         </button>
 

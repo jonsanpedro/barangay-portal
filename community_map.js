@@ -1,9 +1,6 @@
-
 "use strict";
 
-// =====================================================
 // BARANGAY CHRYSANTHEMUM - COMMUNITY ISSUE MAP
-// =====================================================
 // Features:
 // - Approved incidents only (filtered by PHP API)
 // - Color-coded status markers
@@ -11,12 +8,8 @@
 // - Resident support / same concern
 // - View Full Incident Details
 // - Automatic mapped incident counter
-// =====================================================
 
-
-// =====================================================
-// 1. INITIALIZE MAP
-// =====================================================
+// INITIALIZE MAP
 
 const map = L.map("community-map").setView(
     [14.3390453, 121.0432380],
@@ -33,9 +26,7 @@ L.tileLayer(
 ).addTo(map);
 
 
-// =====================================================
 // 2. MAP LAYERS
-// =====================================================
 
 // Layer containing incident markers.
 const incidentLayer = L.layerGroup().addTo(map);
@@ -60,18 +51,14 @@ L.control.layers(
 ).addTo(map);
 
 
-// =====================================================
-// 3. SUPPORT DATA
-// =====================================================
+// SUPPORT DATA
 
 const supportData = new Map();
 
 let canSupport = false;
 
 
-// =====================================================
-// 4. SECURITY HELPERS
-// =====================================================
+// SECURITY HELPERS
 
 // Escape untrusted text before inserting into HTML.
 function escapeHtml(value) {
@@ -90,9 +77,7 @@ function escapeHtml(value) {
 }
 
 
-// =====================================================
-// 5. INCIDENT STATUS COLORS
-// =====================================================
+// INCIDENT STATUS COLORS
 
 function getStatusColor(status) {
 
@@ -115,9 +100,7 @@ function getStatusColor(status) {
 }
 
 
-// =====================================================
-// 6. LOAD SUPPORT COUNTS
-// =====================================================
+// LOAD SUPPORT COUNTS
 
 async function loadSupportData() {
 
@@ -183,9 +166,7 @@ async function loadSupportData() {
 }
 
 
-// =====================================================
-// 7. GENERATE INCIDENT POPUP
-// =====================================================
+// GENERATE INCIDENT POPUP
 
 function createIncidentPopup(incident) {
 
@@ -302,9 +283,8 @@ function createIncidentPopup(incident) {
 }
 
 
-// =====================================================
-// 8. LOAD APPROVED INCIDENTS
-// =====================================================
+// LOAD APPROVED INCIDENTS
+
 
 async function loadApprovedIncidents() {
 
@@ -441,18 +421,18 @@ async function loadApprovedIncidents() {
         });
 
 
-        // =================================================
-        // 9. UPDATE HEATMAP
-        // =================================================
+       
+        // UPDATE HEATMAP
+    
 
         heatmapLayer.setLatLngs(
             heatPoints
         );
 
 
-        // =================================================
-        // 10. UPDATE INCIDENT COUNTER
-        // =================================================
+        
+        // UPDATE INCIDENT COUNTER
+        
 
         // Count only incidents with valid map coordinates.
         const totalIncidentsElement =
@@ -468,9 +448,9 @@ async function loadApprovedIncidents() {
         }
 
 
-        // =================================================
-        // 11. AUTOMATIC MAP ZOOM
-        // =================================================
+    
+        // AUTOMATIC MAP ZOOM
+        
 
         if (bounds.length > 0) {
 
@@ -508,9 +488,7 @@ async function loadApprovedIncidents() {
 }
 
 
-// =====================================================
-// 12. SUPPORT BUTTON CLICK HANDLER
-// =====================================================
+//  SUPPORT BUTTON CLICK HANDLER
 
 map.on("popupopen", function(event) {
 
@@ -672,8 +650,6 @@ map.on("popupopen", function(event) {
 });
 
 
-// =====================================================
 // 13. INITIAL LOAD
-// =====================================================
 
 loadApprovedIncidents();

@@ -61,7 +61,9 @@ $firstName = htmlspecialchars(
                 </span>
             </a>
 
-            <a href="index.html" class="dashboard-home-link">
+            <a href="index.html"
+                class="dashboard-home-link"
+                aria-label="Back to Homepage">
                 <i class="bi bi-house-door"></i>
                 <span>Back to Homepage</span>
             </a>

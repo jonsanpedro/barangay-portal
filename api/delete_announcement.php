@@ -59,33 +59,22 @@ if (!$id) {
 }
 
 try {
-    // Check if the announcement exists.
-    $stmt = $pdo->prepare(
-        "SELECT announcement_id
-         FROM announcements
-         WHERE announcement_id = ?
-         LIMIT 1"
-    );
+    $sql = "DELETE FROM announcements
+            WHERE announcement_id = ?";
 
+    $stmt = $pdo->prepare($sql);
     $stmt->execute([$id]);
 
-    if (!$stmt->fetch()) {
+    if ($stmt->rowCount() === 0) {
         http_response_code(404);
 
         echo json_encode([
             "success" => false,
             "message" => "Announcement not found."
         ]);
+
         exit;
     }
-
-    // Permanently delete the announcement.
-    $delete = $pdo->prepare(
-        "DELETE FROM announcements
-         WHERE announcement_id = ?"
-    );
-
-    $delete->execute([$id]);
 
     echo json_encode([
         "success" => true,
@@ -93,9 +82,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
-    error_log(
-        "Delete announcement error: " . $e->getMessage()
-    );
+    error_log("Delete announcement error: " . $e->getMessage());
 
     http_response_code(500);
 

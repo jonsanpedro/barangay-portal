@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . "/../config/auth.php";
@@ -5,11 +6,8 @@ require_once __DIR__ . "/../config/auth.php";
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
-// Public read-only endpoint.
-// No login is required to view published announcements.
-
+// Allow GET requests only
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
-
     header("Allow: GET");
     http_response_code(405);
 
@@ -22,19 +20,13 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 }
 
 try {
+    // Get published announcements
+    $sql = "SELECT announcement_id, title, content, published_at
+            FROM announcements
+            WHERE status = 'Published'
+            ORDER BY published_at DESC, announcement_id DESC";
 
-    // Retrieve only published announcements.
-    $stmt = $pdo->prepare(
-        "SELECT
-            announcement_id,
-            title,
-            content,
-            published_at
-         FROM announcements
-         WHERE status = 'Published'
-         ORDER BY published_at DESC, announcement_id DESC"
-    );
-
+    $stmt = $pdo->prepare($sql);
     $stmt->execute();
 
     $announcements = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -45,11 +37,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
-
-    error_log(
-        "Announcements API error: " .
-        $e->getMessage()
-    );
+    error_log("Announcements API error: " . $e->getMessage());
 
     http_response_code(500);
 

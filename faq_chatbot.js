@@ -1,8 +1,8 @@
-
 (function () {
     "use strict";
 
     function initializeFAQChatbot() {
+
         const toggle = document.getElementById("faq-chat-toggle");
         const close = document.getElementById("faq-chat-close");
         const windowEl = document.getElementById("faq-chat-window");
@@ -15,89 +15,47 @@
             return;
         }
 
-        // Prevent duplicate initialization.
         if (toggle.dataset.initialized === "true") {
             return;
         }
 
         toggle.dataset.initialized = "true";
 
+        // FAQ answers
         const answers = {
-            report:
-                "To report an incident, log in to your resident " +
-                "account and select Report Incident. Provide the " +
-                "incident details, location, and photo if available.",
 
-            track:
-                "To track your incident, log in to your resident " +
-                "account and open your submitted reports. " +
-                "You can view the current processing status " +
-                "and incident updates.",
+            report: "To report an incident, log in to your resident account and select Report Incident. Provide the incident details, location, and photo if available.",
 
-            status:
-                "Pending means the incident is awaiting action. " +
-                "In Progress means barangay personnel are " +
-                "working on it. Resolved means the incident " +
-                "has been marked as addressed.",
+            track: "To track your incident, log in to your resident account and open your submitted reports. You can view the current status and incident updates.",
 
-            map:
-                "The Community Issue Map displays incident " +
-                "reports approved for public visibility. " +
-                "You can view their locations and statuses.",
+            status: "Pending means the incident is awaiting action. In Progress means barangay personnel are working on it. Resolved means the incident has been marked as addressed.",
 
-            support:
-                "The I Have the Same Concern feature lets " +
-                "eligible residents support an existing " +
-                "approved incident instead of submitting " +
-                "a duplicate report.",
+            map: "The Community Issue Map displays approved incident reports. You can view their locations and statuses.",
 
-            chat:
-                "You can communicate with barangay personnel " +
-                "through the Incident Conversation section " +
-                "of your submitted report.",
+            support: "The I Have the Same Concern feature allows eligible residents to support an existing approved incident instead of submitting a duplicate report.",
 
-            approval:
-                "Barangay personnel review incident reports " +
-                "before approving them for display on the " +
-                "public Community Issue Map.",
+            chat: "You can communicate with barangay personnel through the Incident Conversation section of your submitted report.",
 
-            account:
-                "You need a resident account to submit " +
-                "incident reports. Use the registration " +
-                "and login pages to access resident features.",
+            approval: "Barangay personnel review incident reports before approving them for display on the public Community Issue Map.",
 
-            priority:
-                "Community support helps barangay personnel " +
-                "identify frequently reported concerns. " +
-                "Urgency and public safety are also considered.",
+            account: "You need a resident account to submit incident reports. Use the registration and login pages to access resident features.",
 
-            emergency:
-                "For immediate danger or emergencies, " +
-                "contact the appropriate local emergency " +
-                "services directly. Do not rely on this chatbot " +
-                "for emergency response.",
+            priority: "Community support helps barangay personnel identify common concerns. Urgency and public safety are also considered.",
 
-            greeting:
-                "Hello! I can help with incident reporting, " +
-                "tracking, statuses, the Community Map, " +
-                "and the Same Concern feature.",
+            emergency: "For immediate danger or emergencies, contact the appropriate local emergency services directly. Do not rely on this chatbot for emergency response.",
 
-            default:
-                "I'm sorry, I don't have an answer to that " +
-                "question yet. You can ask about reporting, " +
-                "tracking, status, Community Map, Same Concern, " +
-                "or messaging barangay personnel."
+            greeting: "Hello! I can help you with incident reporting, tracking, statuses, the Community Map, and the Same Concern feature.",
+
+            default: "Sorry, I don't have an answer to that question yet. You can ask about reporting, tracking, status, Community Map, Same Concern, or messaging barangay personnel."
         };
 
+        // Find an answer based on keywords
         function getAnswer(question) {
+
             const q = question.toLowerCase().trim();
 
             if (/\b(emergency|fire|injured|accident|danger|urgent)\b/.test(q)) {
                 return answers.emergency;
-            }
-
-            if (/\b(hello|hi|hey|good morning)\b/.test(q)) {
-                return answers.greeting;
             }
 
             if (/\b(same concern|upvote|support|vote)\b/.test(q)) {
@@ -106,10 +64,6 @@
 
             if (/\b(priority|prioritization)\b/.test(q)) {
                 return answers.priority;
-            }
-
-            if (/\b(map|location|heatmap)\b/.test(q)) {
-                return answers.map;
             }
 
             if (/\b(approval|approved|rejected)\b/.test(q)) {
@@ -132,55 +86,83 @@
                 return answers.status;
             }
 
+            if (/\b(map|location|heatmap)\b/.test(q)) {
+                return answers.map;
+            }
+
             if (/\b(report|submit|incident|complaint)\b/.test(q)) {
                 return answers.report;
+            }
+
+            if (/\b(hello|hi|hey|good morning)\b/.test(q)) {
+                return answers.greeting;
             }
 
             return answers.default;
         }
 
+        // Display chat message
         function addMessage(text, sender) {
+
             const bubble = document.createElement("div");
 
-            bubble.className =
-                "faq-message " +
-                (sender === "user" ? "faq-user" : "faq-bot");
+            bubble.className = "faq-message";
 
-            // textContent prevents HTML injection.
+            if (sender === "user") {
+                bubble.classList.add("faq-user");
+            } else {
+                bubble.classList.add("faq-bot");
+            }
+
             bubble.textContent = text;
 
             messages.appendChild(bubble);
             messages.scrollTop = messages.scrollHeight;
         }
 
+        // Process user question
         function sendQuestion(question, answerKey = null) {
+
             const text = question.trim();
 
-            if (!text) {
-                return;
-            }
+            if (!text) return;
 
             addMessage(text, "user");
 
-            const answer = answerKey && answers[answerKey]
-                ? answers[answerKey]
-                : getAnswer(text);
+            let answer;
+
+            if (answerKey &&
+                Object.prototype.hasOwnProperty.call(answers, answerKey)) {
+
+                answer = answers[answerKey];
+
+            } else {
+
+                answer = getAnswer(text);
+            }
 
             addMessage(answer, "bot");
         }
 
         function openChat() {
+
             windowEl.hidden = false;
             toggle.setAttribute("aria-expanded", "true");
+
             input.focus();
         }
 
         function closeChat() {
+
             windowEl.hidden = true;
             toggle.setAttribute("aria-expanded", "false");
+
+            toggle.focus();
         }
 
+        // Open or close chatbot
         toggle.addEventListener("click", function () {
+
             if (windowEl.hidden) {
                 openChat();
             } else {
@@ -190,37 +172,54 @@
 
         close.addEventListener("click", closeChat);
 
+        // Submit typed question
         form.addEventListener("submit", function (event) {
+
             event.preventDefault();
 
             const question = input.value.trim();
 
-            if (!question) {
-                return;
-            }
+            if (!question) return;
 
             sendQuestion(question);
+
             input.value = "";
             input.focus();
         });
 
-        document.querySelectorAll(
+        // FAQ shortcut buttons
+        const faqButtons = document.querySelectorAll(
             "#faq-chatbot [data-faq]"
-        ).forEach(function (button) {
+        );
+
+        faqButtons.forEach(function (button) {
+
             button.addEventListener("click", function () {
+
                 const key = button.dataset.faq;
 
                 sendQuestion(button.textContent, key);
             });
         });
+
+        // Close chatbot using Escape key
+        windowEl.addEventListener("keydown", function (event) {
+
+            if (event.key === "Escape") {
+                closeChat();
+            }
+        });
     }
 
     if (document.readyState === "loading") {
+
         document.addEventListener(
             "DOMContentLoaded",
             initializeFAQChatbot
         );
+
     } else {
+
         initializeFAQChatbot();
     }
 })();

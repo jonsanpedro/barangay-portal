@@ -75,21 +75,23 @@ if (
 try {
     global $pdo;
 
-    $stmt = $pdo->prepare(
-        "INSERT INTO announcements
+    $publishedAt = null;
+
+    if ($status === "Published") {
+        $publishedAt = date("Y-m-d H:i:s");
+    }
+
+    $sql = "INSERT INTO announcements
             (title, content, status, published_at)
-         VALUES
-            (:title, :content, :status, :published_at)"
-    );
+            VALUES (:title, :content, :status, :published_at)";
+
+    $stmt = $pdo->prepare($sql);
 
     $stmt->execute([
         ":title" => $title,
         ":content" => $content,
         ":status" => $status,
-        ":published_at" =>
-            $status === "Published"
-                ? date("Y-m-d H:i:s")
-                : null
+        ":published_at" => $publishedAt
     ]);
 
     http_response_code(201);
@@ -101,9 +103,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
-    error_log(
-        "Create announcement error: " . $e->getMessage()
-    );
+    error_log("Create announcement error: " . $e->getMessage());
 
     http_response_code(500);
 

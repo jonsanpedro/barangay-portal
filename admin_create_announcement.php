@@ -479,9 +479,7 @@ document.getElementById("create-announcement-form")
                 );
             }
 
-            alert("Announcement created successfully!");
-
-            window.location.href = "admin_announcements.php";
+            window.location.href = "admin_announcements.php?success=created";
 
         } catch (error) {
 

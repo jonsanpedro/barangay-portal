@@ -95,15 +95,15 @@ if (
 }
 
 try {
-    // Check existing announcement and its status.
-    $stmt = $pdo->prepare(
-        "SELECT status, published_at
-         FROM announcements
-         WHERE announcement_id = ?
-         LIMIT 1"
-    );
+    // Find the existing announcement
+    $sql = "SELECT status, published_at
+            FROM announcements
+            WHERE announcement_id = ?
+            LIMIT 1";
 
+    $stmt = $pdo->prepare($sql);
     $stmt->execute([$id]);
+
     $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$existing) {
@@ -113,31 +113,34 @@ try {
             "success" => false,
             "message" => "Announcement not found."
         ]);
+
         exit;
     }
 
-    // Keep the original publication date when already published.
-    // Set a new publication date when publishing a draft.
-    // Clear the date when reverting to draft.
+    // Set publication date
     if ($status === "Draft") {
         $publishedAt = null;
     } elseif ($existing["status"] === "Published") {
-        $publishedAt = $existing["published_at"]
-            ?: date("Y-m-d H:i:s");
+        $publishedAt = $existing["published_at"];
+
+        if (!$publishedAt) {
+            $publishedAt = date("Y-m-d H:i:s");
+        }
     } else {
         $publishedAt = date("Y-m-d H:i:s");
     }
 
-    $update = $pdo->prepare(
-        "UPDATE announcements
-         SET title = :title,
-             content = :content,
-             status = :status,
-             published_at = :published_at
-         WHERE announcement_id = :id"
-    );
+    // Update announcement
+    $sql = "UPDATE announcements
+            SET title = :title,
+                content = :content,
+                status = :status,
+                published_at = :published_at
+            WHERE announcement_id = :id";
 
-    $update->execute([
+    $stmt = $pdo->prepare($sql);
+
+    $stmt->execute([
         ":title" => $title,
         ":content" => $content,
         ":status" => $status,
@@ -151,9 +154,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
-    error_log(
-        "Update announcement error: " . $e->getMessage()
-    );
+    error_log("Update announcement error: " . $e->getMessage());
 
     http_response_code(500);
 
