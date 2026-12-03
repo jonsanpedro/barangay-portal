@@ -77,7 +77,6 @@ $firstName = htmlspecialchars(
             <div class="resident-header-content">
 
                 <div class="resident-welcome-label">
-                    <i class="bi bi-stars"></i>
                     RESIDENT DASHBOARD
                 </div>
 

@@ -16,14 +16,18 @@ config/database.php.before-*
 
 # Local database credentials
 /config/database.local.php
+
+# Protect SMTP credentials
+/config/smtp_config.php
+
 # Ignore incident uploads
-/uploads/incidents/*.jpg
-/uploads/incidents/*.jpeg
-/uploads/incidents/*.png
-/uploads/incidents/*.webp
+/uploads/incidents/*
+!/uploads/incidents/.htaccess
 
-# Protect SMTP credentials
-/config/smtp_config.php
+# Ignore public contribution uploads
+/uploads/public_contributions/*
+!/uploads/public_contributions/.htaccess
 
-# Protect SMTP credentials
-/config/smtp_config.php
+# Ignore slideshow uploads
+/uploads/slideshow/*
+!/uploads/slideshow/.htaccess

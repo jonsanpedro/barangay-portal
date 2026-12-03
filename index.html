@@ -14,6 +14,247 @@
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
     >
+    <style>
+.faq-chatbot {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 9999;
+    font-family: Arial, sans-serif;
+}
+
+.faq-chatbot * {
+    box-sizing: border-box;
+}
+
+/* Chatbot toggle */
+
+.faq-chat-toggle {
+    background: #27358b;
+    color: #ffffff;
+    border: 2px solid #f4b83f;
+    border-radius: 30px;
+    padding: 14px 22px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+}
+
+.faq-chat-toggle:hover {
+    background: #1c286d;
+}
+
+/* Chat window */
+
+.faq-chat-window {
+    position: absolute;
+    bottom: 65px;
+    right: 0;
+    width: 350px;
+    height: 490px;
+    max-height: min(75vh, calc(100vh - 100px));
+    background: #ffffff;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+    border: 1px solid #dce3f0;
+}
+
+.faq-chat-window[hidden] {
+    display: none;
+}
+
+/* Chat header */
+
+.faq-chat-header {
+    background: #27358b;
+    color: #ffffff;
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.faq-chat-header strong {
+    display: block;
+    font-size: 15px;
+}
+
+.faq-chat-header small {
+    display: block;
+    margin-top: 5px;
+    color: #e0e7ff;
+}
+
+#faq-chat-close {
+    background: transparent;
+    color: #ffffff;
+    border: none;
+    font-size: 26px;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+/* Chat messages */
+
+.faq-chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 15px;
+    background: #f8faff;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.faq-message {
+    padding: 11px 13px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    max-width: 85%;
+    overflow-wrap: anywhere;
+    flex-shrink: 0;
+}
+
+.faq-bot {
+    align-self: flex-start;
+    background: #e8edff;
+    color: #121b2c;
+}
+
+.faq-user {
+    align-self: flex-end;
+    background: #27358b;
+    color: #ffffff;
+}
+
+/* Suggested questions */
+
+.faq-chat-suggestions {
+    padding: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-top: 1px solid #e5e7eb;
+    flex-shrink: 0;
+}
+
+.faq-chat-suggestions button {
+    border: 1px solid #27358b;
+    background: #ffffff;
+    color: #27358b;
+    border-radius: 15px;
+    padding: 7px 10px;
+    min-height: 32px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.faq-chat-suggestions button:hover {
+    background: #e8edff;
+}
+
+/* Message input */
+
+.faq-chat-form {
+    display: flex;
+    padding: 10px;
+    gap: 7px;
+    border-top: 1px solid #e5e7eb;
+    flex-shrink: 0;
+}
+
+.faq-chat-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #d7dce5;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.faq-chat-form button {
+    background: #f4b83f;
+    color: #121b2c;
+    border: none;
+    padding: 10px 13px;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.faq-chat-form button:hover {
+    background: #e5a82f;
+}
+
+/* Disclaimer */
+
+.faq-chat-disclaimer {
+    padding: 8px 12px;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #475569;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+/* Keyboard accessibility */
+
+.faq-chatbot button:focus-visible,
+.faq-chatbot input:focus-visible {
+    outline: 2px solid #27358b;
+    outline-offset: 2px;
+}
+
+.faq-chatbot .faq-chat-toggle:focus-visible,
+#faq-chat-close:focus-visible {
+    outline-color: #f4b83f;
+}
+
+/* Mobile layout */
+
+@media (max-width: 480px) {
+    .faq-chatbot {
+        right: 12px;
+        bottom: 12px;
+    }
+
+    .faq-chat-window {
+        width: min(350px, calc(100vw - 24px));
+        max-height: min(75vh, calc(100vh - 90px));
+        max-height: min(75dvh, calc(100dvh - 90px));
+    }
+
+    .faq-chat-form input {
+        font-size: 16px;
+    }
+
+    .faq-chat-toggle {
+        padding: 12px 18px;
+    }
+}
+
+/* Short screens */
+
+@media (max-height: 500px) {
+    .faq-chat-window {
+        overflow-y: auto;
+    }
+
+    .faq-chat-messages {
+        min-height: 100px;
+    }
+}
+</style>
 </head>
 
 <body>
@@ -81,7 +322,6 @@
 
                 <div class="hero-text">
                     <p class="hero-label">
-                        <i class="bi bi-stars" aria-hidden="true"></i>
                         Your Community, Our Priority
                     </p>
 
@@ -823,7 +1063,91 @@
 
 
     <!-- FAQ CHATBOT -->
-    <div id="faq-chatbot-container"></div>
+    <div id="faq-chatbot" class="faq-chatbot">
+
+    <button
+        type="button"
+        id="faq-chat-toggle"
+        class="faq-chat-toggle"
+        aria-label="Open FAQ chatbot"
+        aria-expanded="false"
+    >
+        Help & FAQ
+    </button>
+
+    <section
+        id="faq-chat-window"
+        class="faq-chat-window"
+        aria-label="Barangay FAQ Assistant"
+        hidden
+    >
+        <div class="faq-chat-header">
+            <div>
+                <strong>Barangay Portal Assistant</strong>
+                <small>Automated FAQ Support</small>
+            </div>
+
+            <button
+                type="button"
+                id="faq-chat-close"
+                aria-label="Close chatbot"
+            >
+                &times;
+            </button>
+        </div>
+
+        <div
+            id="faq-chat-messages"
+            class="faq-chat-messages"
+            role="log"
+            aria-live="polite"
+        >
+            <div class="faq-message faq-bot">
+                Hello! Welcome to Barangay Chrysanthemum
+                Portal. How can I help you today?
+            </div>
+        </div>
+
+        <div class="faq-chat-suggestions">
+            <button type="button" data-faq="report">
+                Report Incident
+            </button>
+
+            <button type="button" data-faq="track">
+                Track Report
+            </button>
+
+            <button type="button" data-faq="status">
+                Report Status
+            </button>
+
+            <button type="button" data-faq="map">
+                Community Map
+            </button>
+        </div>
+
+        <form id="faq-chat-form" class="faq-chat-form">
+            <input
+                type="text"
+                id="faq-chat-input"
+                placeholder="Type your question..."
+                maxlength="300"
+                autocomplete="off"
+                aria-label="Your question"
+                required
+            >
+
+            <button type="submit">
+                Send
+            </button>
+        </form>
+
+        <p class="faq-chat-disclaimer">
+            Automated answers only. For emergencies,
+            contact the appropriate emergency services.
+        </p>
+    </section>
+</div>
 
 
     <!-- JAVASCRIPT FILES -->
@@ -834,38 +1158,232 @@
     <script src="announcements.js" defer></script>
 
     <script>
-        fetch("faq_chatbot.php")
-            .then(function(response) {
+(function () {
+    "use strict";
 
-                if (!response.ok) {
-                    throw new Error("Chatbot unavailable");
-                }
+    function initializeFAQChatbot() {
 
-                return response.text();
+        const toggle = document.getElementById("faq-chat-toggle");
+        const close = document.getElementById("faq-chat-close");
+        const windowEl = document.getElementById("faq-chat-window");
+        const messages = document.getElementById("faq-chat-messages");
+        const form = document.getElementById("faq-chat-form");
+        const input = document.getElementById("faq-chat-input");
 
-            })
-            .then(function(html) {
+        if (!toggle || !close || !windowEl ||
+            !messages || !form || !input) {
+            return;
+        }
 
-                const container = document.getElementById(
-                    "faq-chatbot-container"
-                );
+        if (toggle.dataset.initialized === "true") {
+            return;
+        }
 
-                container.innerHTML = html;
+        toggle.dataset.initialized = "true";
 
-                // Scripts inserted with innerHTML do not execute.
-                const script = document.createElement("script");
+        // FAQ answers
+        const answers = {
 
-                script.src = "faq_chatbot.js";
+            report: "To report an incident, log in to your resident account and select Report Incident. Provide the incident details, location, and photo if available.",
 
-                document.body.appendChild(script);
+            track: "To track your incident, log in to your resident account and open your submitted reports. You can view the current status and incident updates.",
 
-            })
-            .catch(function(error) {
+            status: "Pending means the incident is awaiting action. In Progress means barangay personnel are working on it. Resolved means the incident has been marked as addressed.",
 
-                console.error("FAQ chatbot error:", error);
+            map: "The Community Issue Map displays approved incident reports. You can view their locations and statuses.",
 
+            support: "The I Have the Same Concern feature allows eligible residents to support an existing approved incident instead of submitting a duplicate report.",
+
+            chat: "You can communicate with barangay personnel through the Incident Conversation section of your submitted report.",
+
+            approval: "Barangay personnel review incident reports before approving them for display on the public Community Issue Map.",
+
+            account: "You need a resident account to submit incident reports. Use the registration and login pages to access resident features.",
+
+            priority: "Community support helps barangay personnel identify common concerns. Urgency and public safety are also considered.",
+
+            emergency: "For immediate danger or emergencies, contact the appropriate local emergency services directly. Do not rely on this chatbot for emergency response.",
+
+            greeting: "Hello! I can help you with incident reporting, tracking, statuses, the Community Map, and the Same Concern feature.",
+
+            default: "Sorry, I don't have an answer to that question yet. You can ask about reporting, tracking, status, Community Map, Same Concern, or messaging barangay personnel."
+        };
+
+        // Find an answer based on keywords
+        function getAnswer(question) {
+
+            const q = question.toLowerCase().trim();
+
+            if (/\b(emergency|fire|injured|accident|danger|urgent)\b/.test(q)) {
+                return answers.emergency;
+            }
+
+            if (/\b(same concern|upvote|support|vote)\b/.test(q)) {
+                return answers.support;
+            }
+
+            if (/\b(priority|prioritization)\b/.test(q)) {
+                return answers.priority;
+            }
+
+            if (/\b(approval|approved|rejected)\b/.test(q)) {
+                return answers.approval;
+            }
+
+            if (/\b(chat|message|contact admin|reply)\b/.test(q)) {
+                return answers.chat;
+            }
+
+            if (/\b(register|registration|account|login|sign up)\b/.test(q)) {
+                return answers.account;
+            }
+
+            if (/\b(track|tracking|reference|update)\b/.test(q)) {
+                return answers.track;
+            }
+
+            if (/\b(status|pending|progress|resolved)\b/.test(q)) {
+                return answers.status;
+            }
+
+            if (/\b(map|location|heatmap)\b/.test(q)) {
+                return answers.map;
+            }
+
+            if (/\b(report|submit|incident|complaint)\b/.test(q)) {
+                return answers.report;
+            }
+
+            if (/\b(hello|hi|hey|good morning)\b/.test(q)) {
+                return answers.greeting;
+            }
+
+            return answers.default;
+        }
+
+        // Display chat message
+        function addMessage(text, sender) {
+
+            const bubble = document.createElement("div");
+
+            bubble.className = "faq-message";
+
+            if (sender === "user") {
+                bubble.classList.add("faq-user");
+            } else {
+                bubble.classList.add("faq-bot");
+            }
+
+            bubble.textContent = text;
+
+            messages.appendChild(bubble);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        // Process user question
+        function sendQuestion(question, answerKey = null) {
+
+            const text = question.trim();
+
+            if (!text) return;
+
+            addMessage(text, "user");
+
+            let answer;
+
+            if (answerKey &&
+                Object.prototype.hasOwnProperty.call(answers, answerKey)) {
+
+                answer = answers[answerKey];
+
+            } else {
+
+                answer = getAnswer(text);
+            }
+
+            addMessage(answer, "bot");
+        }
+
+        function openChat() {
+
+            windowEl.hidden = false;
+            toggle.setAttribute("aria-expanded", "true");
+
+            input.focus();
+        }
+
+        function closeChat() {
+
+            windowEl.hidden = true;
+            toggle.setAttribute("aria-expanded", "false");
+
+            toggle.focus();
+        }
+
+        // Open or close chatbot
+        toggle.addEventListener("click", function () {
+
+            if (windowEl.hidden) {
+                openChat();
+            } else {
+                closeChat();
+            }
+        });
+
+        close.addEventListener("click", closeChat);
+
+        // Submit typed question
+        form.addEventListener("submit", function (event) {
+
+            event.preventDefault();
+
+            const question = input.value.trim();
+
+            if (!question) return;
+
+            sendQuestion(question);
+
+            input.value = "";
+            input.focus();
+        });
+
+        // FAQ shortcut buttons
+        const faqButtons = document.querySelectorAll(
+            "#faq-chatbot [data-faq]"
+        );
+
+        faqButtons.forEach(function (button) {
+
+            button.addEventListener("click", function () {
+
+                const key = button.dataset.faq;
+
+                sendQuestion(button.textContent, key);
             });
-    </script>
+        });
+
+        // Close chatbot using Escape key
+        windowEl.addEventListener("keydown", function (event) {
+
+            if (event.key === "Escape") {
+                closeChat();
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            initializeFAQChatbot
+        );
+
+    } else {
+
+        initializeFAQChatbot();
+    }
+})();
+</script>
 
 </body>
 </html>
