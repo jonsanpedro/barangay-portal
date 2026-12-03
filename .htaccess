@@ -1,0 +1,18 @@
+# Disable directory browsing
+Options -Indexes
+
+# Protect sensitive files
+<FilesMatch "(?i)(^\.|\.(sql|bak|log|zip|env|ini)$)">
+    Require all denied
+</FilesMatch>
+
+# Protect sensitive directories
+RewriteEngine On
+
+RewriteRule (^|/)\.git(/|$) - [F,L,NC]
+RewriteRule ^config(/|$) - [F,L,NC]
+RewriteRule ^scripts(/|$) - [F,L,NC]
+RewriteRule ^uploads/public_contributions(/|$) - [F,L,NC]
+
+# Allow only image filenames in public upload directories
+RewriteRule ^uploads/(?!.*\.(jpg|jpeg|png|webp)$).* - [F,L,NC]
