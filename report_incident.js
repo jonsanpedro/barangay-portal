@@ -437,7 +437,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     "Incident report submitted successfully! " +
                     "Your reference number is: " +
                     result.reference_number +
-                    ". Please save this number for tracking.";
+                    ". Please save this number for tracking. " +
+                    "If you did not receive an email notification, please check your Spam or Junk folder.";
 
                 submitButton.disabled = true;
                 myLocationButton.disabled = true;
