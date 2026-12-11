@@ -1,24 +1,37 @@
-﻿# Local database configuration backups
-config/database.php.before-*
-
-# Environment files and credentials
+﻿# Environment files and credentials
 .env
 .env.*
 !.env.example
+
+# Database configuration backups
+config/database.php.before-*
+
+# Local and production database credentials
+/config/database.local.php
+/config/database.production.php
+
+# SMTP credentials
+/config/smtp_config.php
 
 # Database backups
 *.sql
 *.sql.gz
 
-# Temporary files
+# Backup and archive files
+*.bak
+*.backup
+*.old
+*.zip
+*.tar.gz
+
+# Temporary files and error logs
 *.log
 *.tmp
+*.swp
 
-# Local database credentials
-/config/database.local.php
-
-# Protect SMTP credentials
-/config/smtp_config.php
+# Operating system files
+.DS_Store
+Thumbs.db
 
 # Ignore incident uploads
 /uploads/incidents/*

@@ -1,18 +1,51 @@
+# BARANGAY PORTAL - SECURITY CONFIGURATION
+
 # Disable directory browsing
 Options -Indexes
 
-# Protect sensitive files
+# Enable URL rewriting
+RewriteEngine On
+
+# FORCE HTTPS ON PRODUCTION ONLY
+
+RewriteCond %{HTTP_HOST} ^brgychrysanthemumportal\.site\.je$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://brgychrysanthemumportal.site.je%{REQUEST_URI} [R=301,L]
+
+# SECURITY HEADERS
+
+<IfModule mod_headers.c>
+
+    # Enforce HTTPS
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+
+    # Prevent clickjacking
+    Header always set X-Frame-Options "DENY"
+
+    # Prevent MIME type sniffing
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Protect referrer information
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Basic Content Security Policy
+    Header always set Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+</IfModule>
+
+# PROTECT SENSITIVE FILES
+
 <FilesMatch "(?i)(^\.|\.(sql|bak|log|zip|env|ini)$)">
     Require all denied
 </FilesMatch>
 
-# Protect sensitive directories
-RewriteEngine On
+# PROTECT SENSITIVE DIRECTORIES
 
 RewriteRule (^|/)\.git(/|$) - [F,L,NC]
 RewriteRule ^config(/|$) - [F,L,NC]
 RewriteRule ^scripts(/|$) - [F,L,NC]
 RewriteRule ^uploads/public_contributions(/|$) - [F,L,NC]
 
-# Allow only image filenames in public upload directories
+# RESTRICT PUBLIC UPLOAD FILE EXTENSIONS
+
 RewriteRule ^uploads/(?!.*\.(jpg|jpeg|png|webp)$).* - [F,L,NC]
